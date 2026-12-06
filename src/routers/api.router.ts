@@ -8,6 +8,7 @@ import menusRouter from '#src/modules/menus/menus.router.ts';
 import postsRouter from '#src/modules/posts/posts.router.ts';
 import profileRouter from '#src/modules/profile/profile.router.ts';
 import projectsRouter from '#src/modules/projects/projects.router.ts';
+import rolesRouter from '#src/modules/roles/roles.router.ts';
 import resumeRouter from '#src/modules/resume/resume.router.ts';
 import skillsRouter from '#src/modules/skills/skills.router.ts';
 import uploadsRouter from '#src/modules/uploads/uploads.router.ts';
@@ -28,6 +29,7 @@ apiRouter.use('/projects', projectsRouter);
 apiRouter.use('/games', gamesRouter);
 apiRouter.use('/anime', animeRouter);
 apiRouter.use('/resume', resumeRouter);
+apiRouter.use('/roles', rolesRouter);
 apiRouter.use('/uploads', uploadsRouter);
 
 export default apiRouter;

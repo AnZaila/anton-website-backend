@@ -84,13 +84,30 @@ model Anime {
   updatedAt   DateTime @updatedAt
 }
 
+model Role {
+  id    Int        @id @default(autoincrement())
+  code  String     @unique @db.VarChar(40)
+  name  String     @db.VarChar(40)
+  menus MenuRole[]
+}
+
 model Menu {
-  id        Int     @id @default(autoincrement())
-  label     String  @db.VarChar(40)
-  path      String  @db.VarChar(300)
-  icon      String  @default("link") @db.VarChar(40)
-  sortOrder Int     @default(0)
-  visible   Boolean @default(true)
+  id        Int        @id @default(autoincrement())
+  label     String     @db.VarChar(40)
+  path      String     @db.VarChar(300)
+  icon      String     @default("link") @db.VarChar(40)
+  sortOrder Int        @default(0)
+  visible   Boolean    @default(true)
+  roles     MenuRole[]
+}
+
+model MenuRole {
+  menuId Int
+  roleId Int
+  menu   Menu @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  role   Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([menuId, roleId])
 }
 
 model Resume {

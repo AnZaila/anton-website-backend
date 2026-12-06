@@ -6,6 +6,7 @@ import {
   defaultProfile,
   defaultProject,
   defaultResume,
+  defaultRoles,
   defaultSkills,
 } from '../src/content/defaults.ts';
 
@@ -20,8 +21,25 @@ if (existing === 0) {
   await prisma.resume.create({ data: { id: 1, ...defaultResume } });
 }
 
+for (const role of defaultRoles) {
+  await prisma.role.upsert({
+    where: { code: role.code },
+    update: {},
+    create: role,
+  });
+}
+
 if ((await prisma.menu.count()) === 0) {
   await prisma.menu.createMany({ data: defaultMenus });
+}
+
+const roles = await prisma.role.findMany();
+const menus = await prisma.menu.findMany({ include: { roles: true } });
+for (const menu of menus) {
+  if (menu.roles.length > 0) continue;
+  await prisma.menuRole.createMany({
+    data: roles.map((role) => ({ menuId: menu.id, roleId: role.id })),
+  });
 }
 
 await prisma.$disconnect();

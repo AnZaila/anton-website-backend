@@ -13,6 +13,10 @@ export function signAdminToken(): string {
   return jwt.sign({ role: 'admin' }, secret(), { expiresIn: TWELVE_HOURS });
 }
 
+export function callerRoleCodes(header: string | undefined): string[] {
+  return readAdminToken(header) ? ['admin'] : ['guest'];
+}
+
 export function readAdminToken(header: string | undefined): boolean {
   if (!header?.startsWith('Bearer ')) return false;
   try {

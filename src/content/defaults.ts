@@ -8,6 +8,11 @@ export const defaultProfile = {
   avatarUrl: '',
 };
 
+export const defaultRoles = [
+  { code: 'guest', name: '访客' },
+  { code: 'admin', name: '管理员' },
+];
+
 export const defaultMenus = [
   { label: '主页', path: '/', icon: 'home', sortOrder: 1, visible: true },
   { label: '帖子', path: '/posts', icon: 'article', sortOrder: 2, visible: true },
