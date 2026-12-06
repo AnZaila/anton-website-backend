@@ -84,6 +84,15 @@ model Anime {
   updatedAt   DateTime @updatedAt
 }
 
+model Menu {
+  id        Int     @id @default(autoincrement())
+  label     String  @db.VarChar(40)
+  path      String  @db.VarChar(300)
+  icon      String  @default("link") @db.VarChar(40)
+  sortOrder Int     @default(0)
+  visible   Boolean @default(true)
+}
+
 model Resume {
   id        Int      @id @default(1)
   content   String   @db.LongText

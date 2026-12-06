@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 
 import {
+  defaultMenus,
   defaultPost,
   defaultProfile,
   defaultProject,
@@ -17,6 +18,10 @@ if (existing === 0) {
   await prisma.post.create({ data: defaultPost });
   await prisma.project.create({ data: defaultProject });
   await prisma.resume.create({ data: { id: 1, ...defaultResume } });
+}
+
+if ((await prisma.menu.count()) === 0) {
+  await prisma.menu.createMany({ data: defaultMenus });
 }
 
 await prisma.$disconnect();

@@ -8,6 +8,16 @@ export const defaultProfile = {
   avatarUrl: '',
 };
 
+export const defaultMenus = [
+  { label: '主页', path: '/', icon: 'home', sortOrder: 1, visible: true },
+  { label: '帖子', path: '/posts', icon: 'article', sortOrder: 2, visible: true },
+  { label: '项目', path: '/projects', icon: 'work', sortOrder: 3, visible: true },
+  { label: '游戏', path: '/games', icon: 'game', sortOrder: 4, visible: true },
+  { label: '番剧', path: '/anime', icon: 'movie', sortOrder: 5, visible: true },
+  { label: '简历', path: '/resume', icon: 'resume', sortOrder: 6, visible: true },
+  { label: '管理', path: '/manage', icon: 'manage', sortOrder: 7, visible: true },
+];
+
 export const defaultSkills = [
   { name: 'TypeScript', category: '语言', level: 4, sortOrder: 1 },
   { name: 'JavaScript', category: '语言', level: 4, sortOrder: 2 },

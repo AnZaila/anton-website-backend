@@ -4,6 +4,7 @@ import animeRouter from '#src/modules/anime/anime.router.ts';
 import authRouter from '#src/modules/auth/auth.router.ts';
 import gamesRouter from '#src/modules/games/games.router.ts';
 import homeRouter from '#src/modules/home/home.router.ts';
+import menusRouter from '#src/modules/menus/menus.router.ts';
 import postsRouter from '#src/modules/posts/posts.router.ts';
 import profileRouter from '#src/modules/profile/profile.router.ts';
 import projectsRouter from '#src/modules/projects/projects.router.ts';
@@ -19,6 +20,7 @@ apiRouter.get('/health', (_req, res) => {
 
 apiRouter.use('/auth', authRouter);
 apiRouter.use('/home', homeRouter);
+apiRouter.use('/menus', menusRouter);
 apiRouter.use('/profile', profileRouter);
 apiRouter.use('/skills', skillsRouter);
 apiRouter.use('/posts', postsRouter);
