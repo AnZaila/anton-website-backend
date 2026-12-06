@@ -1,0 +1,23 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: anton-website-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: anton
+      MYSQL_DATABASE: anton_website
+    ports:
+      - "3307:3306"
+    command:
+      - mysqld
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-panton", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - anton-website-mysql:/var/lib/mysql
+
+volumes:
+  anton-website-mysql:

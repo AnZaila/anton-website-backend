@@ -1,0 +1,92 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Profile {
+  id        Int      @id @default(1)
+  name      String   @db.VarChar(80)
+  title     String   @db.VarChar(160)
+  bio       String   @db.Text
+  location  String   @default("") @db.VarChar(80)
+  email     String   @default("") @db.VarChar(160)
+  github    String   @default("") @db.VarChar(300)
+  avatarUrl String   @default("") @db.VarChar(300)
+  updatedAt DateTime @updatedAt
+}
+
+model Skill {
+  id        Int    @id @default(autoincrement())
+  name      String @db.VarChar(80)
+  category  String @db.VarChar(40)
+  level     Int    @default(3)
+  sortOrder Int    @default(0)
+}
+
+model Post {
+  id          Int      @id @default(autoincrement())
+  title       String   @db.VarChar(160)
+  slug        String   @unique @db.VarChar(180)
+  summary     String   @db.VarChar(400)
+  content     String   @db.LongText
+  coverUrl    String   @default("") @db.VarChar(300)
+  published   Boolean  @default(false)
+  publishedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([published, publishedAt])
+}
+
+model Project {
+  id          Int      @id @default(autoincrement())
+  name        String   @db.VarChar(120)
+  summary     String   @db.VarChar(400)
+  description String   @db.Text
+  url         String   @default("") @db.VarChar(300)
+  repoUrl     String   @default("") @db.VarChar(300)
+  tags        String   @default("") @db.VarChar(300)
+  coverUrl    String   @default("") @db.VarChar(300)
+  featured    Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Game {
+  id          Int      @id @default(autoincrement())
+  title       String   @db.VarChar(160)
+  coverUrl    String   @default("") @db.VarChar(300)
+  description String   @db.Text
+  status      String   @db.VarChar(20)
+  platform    String   @default("") @db.VarChar(80)
+  rating      Int?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Anime {
+  id          Int      @id @default(autoincrement())
+  title       String   @db.VarChar(160)
+  coverUrl    String   @default("") @db.VarChar(300)
+  description String   @db.Text
+  status      String   @db.VarChar(20)
+  episodes    Int?
+  rating      Int?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Resume {
+  id        Int      @id @default(1)
+  content   String   @db.LongText
+  pdfUrl    String   @default("") @db.VarChar(300)
+  pdfName   String   @default("") @db.VarChar(200)
+  updatedAt DateTime @updatedAt
+}
