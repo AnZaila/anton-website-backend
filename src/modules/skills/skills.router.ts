@@ -3,9 +3,10 @@ import { z } from 'zod';
 
 import { RouteError } from '#src/common/classes/route-errors.ts';
 import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
+import { removeStored } from '#src/lib/files.ts';
 import { readBody, readId } from '#src/lib/http.ts';
 import { prisma } from '#src/lib/prisma.ts';
-import { sortOrder } from '#src/lib/schemas.ts';
+import { mediaUrl, sortOrder } from '#src/lib/schemas.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
 
 const skillSchema = z.object({
@@ -16,6 +17,7 @@ const skillSchema = z.object({
     .int()
     .min(1, { error: '熟练程度从 1 开始' })
     .max(5, { error: '熟练程度最高 5' }),
+  iconUrl: mediaUrl,
   sortOrder,
 });
 
@@ -40,6 +42,7 @@ router.put('/:id', requireAuth, async (req, res) => {
   const existing = await prisma.skill.findUnique({ where: { id } });
   if (!existing)
     throw new RouteError(HttpStatusCodes.NOT_FOUND, '没有这项技能');
+  if (existing.iconUrl !== input.iconUrl) await removeStored(existing.iconUrl);
   const skill = await prisma.skill.update({ where: { id }, data: input });
   res.status(HttpStatusCodes.OK).json(skill);
 });
@@ -49,6 +52,7 @@ router.delete('/:id', requireAuth, async (req, res) => {
   const existing = await prisma.skill.findUnique({ where: { id } });
   if (!existing)
     throw new RouteError(HttpStatusCodes.NOT_FOUND, '没有这项技能');
+  await removeStored(existing.iconUrl);
   await prisma.skill.delete({ where: { id } });
   res.status(HttpStatusCodes.NO_CONTENT).end();
 });

@@ -24,6 +24,7 @@ model Skill {
   name      String @db.VarChar(80)
   category  String @db.VarChar(40)
   level     Int    @default(3)
+  iconUrl   String @default("") @db.VarChar(300)
   sortOrder Int    @default(0)
 }
 

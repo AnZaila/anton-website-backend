@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE `Skill` ADD COLUMN `iconUrl` VARCHAR(300) NOT NULL DEFAULT '';
