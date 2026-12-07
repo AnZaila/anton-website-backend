@@ -1,0 +1,82 @@
+SET FOREIGN_KEY_CHECKS = 0;
+
+ALTER TABLE `Menu` DROP FOREIGN KEY `Menu_parentId_fkey`;
+ALTER TABLE `MenuRole` DROP FOREIGN KEY `MenuRole_menuId_fkey`;
+ALTER TABLE `MenuRole` DROP FOREIGN KEY `MenuRole_roleId_fkey`;
+
+ALTER TABLE `Profile` ADD COLUMN `uuid` CHAR(36) NULL;
+ALTER TABLE `Skill` ADD COLUMN `uuid` CHAR(36) NULL;
+ALTER TABLE `Post` ADD COLUMN `uuid` CHAR(36) NULL;
+ALTER TABLE `Project` ADD COLUMN `uuid` CHAR(36) NULL;
+ALTER TABLE `Game` ADD COLUMN `uuid` CHAR(36) NULL;
+ALTER TABLE `Anime` ADD COLUMN `uuid` CHAR(36) NULL;
+ALTER TABLE `Role` ADD COLUMN `uuid` CHAR(36) NULL;
+ALTER TABLE `Menu` ADD COLUMN `uuid` CHAR(36) NULL;
+ALTER TABLE `Menu` ADD COLUMN `parentUuid` CHAR(36) NULL;
+ALTER TABLE `Resume` ADD COLUMN `uuid` CHAR(36) NULL;
+ALTER TABLE `MenuRole` ADD COLUMN `menuUuid` CHAR(36) NULL;
+ALTER TABLE `MenuRole` ADD COLUMN `roleUuid` CHAR(36) NULL;
+
+UPDATE `Profile` SET `uuid` = LOWER(UUID());
+UPDATE `Skill` SET `uuid` = LOWER(UUID());
+UPDATE `Post` SET `uuid` = LOWER(UUID());
+UPDATE `Project` SET `uuid` = LOWER(UUID());
+UPDATE `Game` SET `uuid` = LOWER(UUID());
+UPDATE `Anime` SET `uuid` = LOWER(UUID());
+UPDATE `Role` SET `uuid` = LOWER(UUID());
+UPDATE `Menu` SET `uuid` = LOWER(UUID());
+UPDATE `Resume` SET `uuid` = LOWER(UUID());
+
+UPDATE `Menu` AS child
+INNER JOIN `Menu` AS parent ON child.`parentId` = parent.`id`
+SET child.`parentUuid` = parent.`uuid`;
+
+UPDATE `MenuRole` AS link
+INNER JOIN `Menu` AS menu ON link.`menuId` = menu.`id`
+SET link.`menuUuid` = menu.`uuid`;
+
+UPDATE `MenuRole` AS link
+INNER JOIN `Role` AS role ON link.`roleId` = role.`id`
+SET link.`roleUuid` = role.`uuid`;
+
+ALTER TABLE `Profile` MODIFY `id` INT NOT NULL;
+ALTER TABLE `Profile` DROP PRIMARY KEY, DROP COLUMN `id`, CHANGE COLUMN `uuid` `id` CHAR(36) NOT NULL, ADD PRIMARY KEY (`id`);
+
+ALTER TABLE `Skill` MODIFY `id` INT NOT NULL;
+ALTER TABLE `Skill` DROP PRIMARY KEY, DROP COLUMN `id`, CHANGE COLUMN `uuid` `id` CHAR(36) NOT NULL, ADD PRIMARY KEY (`id`);
+
+ALTER TABLE `Post` MODIFY `id` INT NOT NULL;
+ALTER TABLE `Post` DROP PRIMARY KEY, DROP COLUMN `id`, CHANGE COLUMN `uuid` `id` CHAR(36) NOT NULL, ADD PRIMARY KEY (`id`);
+
+ALTER TABLE `Project` MODIFY `id` INT NOT NULL;
+ALTER TABLE `Project` DROP PRIMARY KEY, DROP COLUMN `id`, CHANGE COLUMN `uuid` `id` CHAR(36) NOT NULL, ADD PRIMARY KEY (`id`);
+
+ALTER TABLE `Game` MODIFY `id` INT NOT NULL;
+ALTER TABLE `Game` DROP PRIMARY KEY, DROP COLUMN `id`, CHANGE COLUMN `uuid` `id` CHAR(36) NOT NULL, ADD PRIMARY KEY (`id`);
+
+ALTER TABLE `Anime` MODIFY `id` INT NOT NULL;
+ALTER TABLE `Anime` DROP PRIMARY KEY, DROP COLUMN `id`, CHANGE COLUMN `uuid` `id` CHAR(36) NOT NULL, ADD PRIMARY KEY (`id`);
+
+ALTER TABLE `Role` MODIFY `id` INT NOT NULL;
+ALTER TABLE `Role` DROP PRIMARY KEY, DROP COLUMN `id`, CHANGE COLUMN `uuid` `id` CHAR(36) NOT NULL, ADD PRIMARY KEY (`id`);
+
+ALTER TABLE `Resume` MODIFY `id` INT NOT NULL;
+ALTER TABLE `Resume` DROP PRIMARY KEY, DROP COLUMN `id`, CHANGE COLUMN `uuid` `id` CHAR(36) NOT NULL, ADD PRIMARY KEY (`id`);
+
+ALTER TABLE `Menu` MODIFY `id` INT NOT NULL;
+ALTER TABLE `Menu` DROP PRIMARY KEY, DROP COLUMN `id`, DROP COLUMN `parentId`;
+ALTER TABLE `Menu` CHANGE COLUMN `uuid` `id` CHAR(36) NOT NULL, CHANGE COLUMN `parentUuid` `parentId` CHAR(36) NULL, ADD PRIMARY KEY (`id`);
+
+ALTER TABLE `MenuRole` DROP PRIMARY KEY, DROP COLUMN `menuId`, DROP COLUMN `roleId`;
+ALTER TABLE `MenuRole` CHANGE COLUMN `menuUuid` `menuId` CHAR(36) NOT NULL, CHANGE COLUMN `roleUuid` `roleId` CHAR(36) NOT NULL, ADD PRIMARY KEY (`menuId`, `roleId`);
+
+ALTER TABLE `Menu` ADD CONSTRAINT `Menu_parentId_fkey` FOREIGN KEY (`parentId`) REFERENCES `Menu`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `MenuRole` ADD CONSTRAINT `MenuRole_menuId_fkey` FOREIGN KEY (`menuId`) REFERENCES `Menu`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE `MenuRole` ADD CONSTRAINT `MenuRole_roleId_fkey` FOREIGN KEY (`roleId`) REFERENCES `Role`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE `Menu` MODIFY `icon` VARCHAR(80) NOT NULL DEFAULT 'link';
+UPDATE `Menu` SET `icon` = 'sports_esports' WHERE `icon` = 'game';
+UPDATE `Menu` SET `icon` = 'description' WHERE `icon` = 'resume';
+UPDATE `Menu` SET `icon` = 'admin_panel_settings' WHERE `icon` = 'manage';
+
+SET FOREIGN_KEY_CHECKS = 1;

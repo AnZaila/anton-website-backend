@@ -34,7 +34,7 @@ const listSelect = {
 
 async function uniqueSlug(
   preferred: string,
-  ignoreId?: number,
+  ignoreId?: string,
 ): Promise<string> {
   const base = slugify(preferred).slice(0, 160);
   let slug = base;

@@ -8,7 +8,7 @@ datasource db {
 }
 
 model Profile {
-  id        Int      @id @default(1)
+  id        String   @id @default(uuid()) @db.Char(36)
   name      String   @db.VarChar(80)
   title     String   @db.VarChar(160)
   bio       String   @db.Text
@@ -20,7 +20,7 @@ model Profile {
 }
 
 model Skill {
-  id        Int    @id @default(autoincrement())
+  id        String @id @default(uuid()) @db.Char(36)
   name      String @db.VarChar(80)
   category  String @db.VarChar(40)
   level     Int    @default(3)
@@ -29,7 +29,7 @@ model Skill {
 }
 
 model Post {
-  id          Int      @id @default(autoincrement())
+  id          String   @id @default(uuid()) @db.Char(36)
   title       String   @db.VarChar(160)
   slug        String   @unique @db.VarChar(180)
   summary     String   @db.VarChar(400)
@@ -44,7 +44,7 @@ model Post {
 }
 
 model Project {
-  id          Int      @id @default(autoincrement())
+  id          String   @id @default(uuid()) @db.Char(36)
   name        String   @db.VarChar(120)
   summary     String   @db.VarChar(400)
   description String   @db.Text
@@ -59,7 +59,7 @@ model Project {
 }
 
 model Game {
-  id          Int      @id @default(autoincrement())
+  id          String   @id @default(uuid()) @db.Char(36)
   title       String   @db.VarChar(160)
   coverUrl    String   @default("") @db.VarChar(300)
   description String   @db.Text
@@ -72,7 +72,7 @@ model Game {
 }
 
 model Anime {
-  id          Int      @id @default(autoincrement())
+  id          String   @id @default(uuid()) @db.Char(36)
   title       String   @db.VarChar(160)
   coverUrl    String   @default("") @db.VarChar(300)
   description String   @db.Text
@@ -85,29 +85,29 @@ model Anime {
 }
 
 model Role {
-  id    Int        @id @default(autoincrement())
+  id    String     @id @default(uuid()) @db.Char(36)
   code  String     @unique @db.VarChar(40)
   name  String     @db.VarChar(40)
   menus MenuRole[]
 }
 
 model Menu {
-  id        Int        @id @default(autoincrement())
+  id        String     @id @default(uuid()) @db.Char(36)
   label     String     @db.VarChar(40)
   path      String     @db.VarChar(300)
-  icon      String     @default("link") @db.VarChar(40)
+  icon      String     @default("link") @db.VarChar(80)
   kind      String     @default("menu") @db.VarChar(20)
   sortOrder Int        @default(0)
   visible   Boolean    @default(true)
-  parentId  Int?
+  parentId  String?    @db.Char(36)
   parent    Menu?      @relation("MenuTree", fields: [parentId], references: [id], onDelete: Restrict)
   children  Menu[]     @relation("MenuTree")
   roles     MenuRole[]
 }
 
 model MenuRole {
-  menuId Int
-  roleId Int
+  menuId String @db.Char(36)
+  roleId String @db.Char(36)
   menu   Menu @relation(fields: [menuId], references: [id], onDelete: Cascade)
   role   Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
 
@@ -115,7 +115,7 @@ model MenuRole {
 }
 
 model Resume {
-  id        Int      @id @default(1)
+  id        String   @id @default(uuid()) @db.Char(36)
   content   String   @db.LongText
   pdfUrl    String   @default("") @db.VarChar(300)
   pdfName   String   @default("") @db.VarChar(200)

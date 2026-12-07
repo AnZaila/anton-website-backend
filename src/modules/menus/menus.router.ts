@@ -9,19 +9,9 @@ import { sortOrder } from '#src/lib/schemas.ts';
 import { callerRoleCodes, readAdminToken } from '#src/lib/token.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
 
-const icons = [
-  'home',
-  'article',
-  'work',
-  'game',
-  'movie',
-  'resume',
-  'manage',
-  'menu',
-  'person',
-  'code',
-  'link',
-] as const;
+const idSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, {
+  error: '编号不正确',
+});
 
 const menuSchema = z
   .object({
@@ -33,15 +23,17 @@ const menuSchema = z
       .refine((value) => value === '' || value.startsWith('/') || /^https?:\/\/\S+$/.test(value), {
         error: '路径要以 / 开头，或写成 http 链接',
       }),
-    icon: z.enum(icons, { error: '选一个图标' }),
+    icon: z
+      .string()
+      .trim()
+      .min(1, { error: '选一个图标' })
+      .max(80)
+      .regex(/^[a-z0-9_]+$/, { error: '选一个图标' }),
     kind: z.enum(['directory', 'menu'], { error: '选择目录或菜单' }),
-    parentId: z.number().int().positive().nullable(),
+    parentId: idSchema.nullable(),
     sortOrder,
     visible: z.boolean({ error: '是否显示需要是布尔值' }),
-    roleIds: z
-      .array(z.number().int().positive())
-      .min(1, { error: '至少选一个角色' })
-      .max(20),
+    roleIds: z.array(idSchema).min(1, { error: '至少选一个角色' }).max(20),
   })
   .superRefine((value, ctx) => {
     if (value.kind === 'menu' && value.path.length === 0) {
@@ -54,15 +46,15 @@ const menuInclude = {
 } as const;
 
 type MenuRow = {
-  id: number;
+  id: string;
   label: string;
   path: string;
   icon: string;
   kind: string;
-  parentId: number | null;
+  parentId: string | null;
   sortOrder: number;
   visible: boolean;
-  roles: { role: { id: number; code: string; name: string } }[];
+  roles: { role: { id: string; code: string; name: string } }[];
 };
 
 function present(item: MenuRow) {
@@ -79,17 +71,17 @@ function present(item: MenuRow) {
   };
 }
 
-async function assertParent(id: number | null, parentId: number | null) {
+async function assertParent(id: string | null, parentId: string | null) {
   if (parentId == null) return;
   if (parentId === id) throw new RouteError(HttpStatusCodes.BAD_REQUEST, '不能把自己设成上级');
-  let cursor: number | null = parentId;
-  const seen = new Set<number>();
+  let cursor: string | null = parentId;
+  const seen = new Set<string>();
   let depth = 0;
   while (cursor != null) {
     if (cursor === id) throw new RouteError(HttpStatusCodes.BAD_REQUEST, '不能选自己下面的菜单当上级');
     if (seen.has(cursor)) break;
     seen.add(cursor);
-    const parent: { kind: string; parentId: number | null } | null = await prisma.menu.findUnique({
+    const parent: { kind: string; parentId: string | null } | null = await prisma.menu.findUnique({
       where: { id: cursor },
       select: { kind: true, parentId: true },
     });
@@ -102,7 +94,7 @@ async function assertParent(id: number | null, parentId: number | null) {
   }
 }
 
-async function roleLinks(roleIds: number[]) {
+async function roleLinks(roleIds: string[]) {
   const unique = [...new Set(roleIds)];
   const found = await prisma.role.findMany({ where: { id: { in: unique } } });
   if (found.length !== unique.length) {

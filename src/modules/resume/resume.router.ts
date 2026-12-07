@@ -15,9 +15,9 @@ const resumeSchema = z.object({
 });
 
 async function getResume() {
-  const found = await prisma.resume.findUnique({ where: { id: 1 } });
+  const found = await prisma.resume.findFirst();
   if (found) return found;
-  return prisma.resume.create({ data: { id: 1, ...defaultResume } });
+  return prisma.resume.create({ data: defaultResume });
 }
 
 const router = Router();
@@ -28,9 +28,9 @@ router.get('/', async (_req, res) => {
 
 router.put('/', requireAuth, async (req, res) => {
   const input = readBody(resumeSchema, req.body);
-  await getResume();
+  const current = await getResume();
   const resume = await prisma.resume.update({
-    where: { id: 1 },
+    where: { id: current.id },
     data: { content: input.content },
   });
   res.status(HttpStatusCodes.OK).json(resume);
@@ -43,7 +43,7 @@ router.post('/pdf', requireAuth, pdfUpload.single('file'), async (req, res) => {
   const current = await getResume();
   await removeStored(current.pdfUrl);
   const resume = await prisma.resume.update({
-    where: { id: 1 },
+    where: { id: current.id },
     data: {
       pdfUrl: publicUploadUrl(req.file.filename),
       pdfName: originalName(req.file.originalname),
@@ -56,7 +56,7 @@ router.delete('/pdf', requireAuth, async (_req, res) => {
   const current = await getResume();
   await removeStored(current.pdfUrl);
   const resume = await prisma.resume.update({
-    where: { id: 1 },
+    where: { id: current.id },
     data: { pdfUrl: '', pdfName: '' },
   });
   res.status(HttpStatusCodes.OK).json(resume);

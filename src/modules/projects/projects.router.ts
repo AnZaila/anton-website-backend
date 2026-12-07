@@ -24,7 +24,7 @@ const projectSchema = z.object({
 
 type ProjectRow = {
   tags: string;
-  id: number;
+  id: string;
   name: string;
   summary: string;
   description: string;

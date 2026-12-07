@@ -42,7 +42,7 @@ router.put('/', requireAuth, async (req, res) => {
     await removeStored(current.avatarUrl);
   }
   const profile = await prisma.profile.update({
-    where: { id: 1 },
+    where: { id: current.id },
     data: input,
   });
   res.status(HttpStatusCodes.OK).json(profile);

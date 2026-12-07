@@ -12,10 +12,12 @@ export function readBody<T>(schema: ZodType<T>, body: unknown): T {
   return parsed.data;
 }
 
-export function readId(value: unknown): number {
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function readId(value: unknown): string {
   const raw = Array.isArray(value) ? (value as unknown[])[0] : value;
-  const id = Number(raw);
-  if (!Number.isInteger(id) || id < 1) {
+  const id = typeof raw === 'string' ? raw.trim() : '';
+  if (!uuidPattern.test(id)) {
     throw new RouteError(HttpStatusCodes.BAD_REQUEST, '编号不正确');
   }
   return id;
