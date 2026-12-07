@@ -68,16 +68,9 @@ router.get('/', async (req, res) => {
   res.status(HttpStatusCodes.OK).json({ items, total, page, pageSize });
 });
 
-router.get('/id/:id', requireAuth, async (req, res) => {
+router.get('/:id', async (req, res) => {
   const id = readId(req.params.id);
   const post = await prisma.post.findUnique({ where: { id } });
-  if (!post) throw new RouteError(HttpStatusCodes.NOT_FOUND, '没有这篇帖子');
-  res.status(HttpStatusCodes.OK).json(post);
-});
-
-router.get('/:slug', async (req, res) => {
-  const slug = String(req.params.slug ?? '');
-  const post = await prisma.post.findUnique({ where: { slug } });
   const authed = readAdminToken(req.header('authorization'));
   if (!post || (!post.published && !authed)) {
     throw new RouteError(HttpStatusCodes.NOT_FOUND, '没有这篇帖子');
