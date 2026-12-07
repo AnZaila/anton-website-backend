@@ -16,6 +16,7 @@ model Profile {
   email     String   @default("") @db.VarChar(160)
   github    String   @default("") @db.VarChar(300)
   avatarUrl String   @default("") @db.VarChar(300)
+  logoUrl   String   @default("") @db.VarChar(300)
   updatedAt DateTime @updatedAt
 }
 

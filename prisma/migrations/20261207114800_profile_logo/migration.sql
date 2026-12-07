@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE `Profile` ADD COLUMN `logoUrl` VARCHAR(300) NOT NULL DEFAULT '';

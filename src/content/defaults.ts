@@ -6,6 +6,7 @@ export const defaultProfile = {
   email: '',
   github: 'https://github.com/AnZaila',
   avatarUrl: '',
+  logoUrl: '',
 };
 
 export const defaultRoles = [
