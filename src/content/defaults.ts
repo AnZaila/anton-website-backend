@@ -20,7 +20,8 @@ export const defaultMenus = [
   { label: '游戏', path: '/games', icon: 'sports_esports', kind: 'menu', sortOrder: 4, visible: true },
   { label: '番剧', path: '/anime', icon: 'movie', kind: 'menu', sortOrder: 5, visible: true },
   { label: '简历', path: '/resume', icon: 'description', kind: 'menu', sortOrder: 6, visible: true },
-  { label: '管理', path: '/manage', icon: 'admin_panel_settings', kind: 'directory', sortOrder: 7, visible: true },
+  { label: '去过', path: '/places', icon: 'place', kind: 'menu', sortOrder: 7, visible: true },
+  { label: '管理', path: '/manage', icon: 'admin_panel_settings', kind: 'directory', sortOrder: 8, visible: true },
 ];
 
 export const defaultManageMenus = [
@@ -32,6 +33,7 @@ export const defaultManageMenus = [
   { label: '游戏', path: '/manage/games', icon: 'sports_esports', kind: 'menu', sortOrder: 6, visible: true },
   { label: '番剧', path: '/manage/anime', icon: 'movie', kind: 'menu', sortOrder: 7, visible: true },
   { label: '简历', path: '/manage/resume', icon: 'description', kind: 'menu', sortOrder: 8, visible: true },
+  { label: '去过', path: '/manage/places', icon: 'place', kind: 'menu', sortOrder: 10, visible: true },
 ];
 
 export const defaultSkills = [

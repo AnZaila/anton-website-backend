@@ -41,6 +41,25 @@ if (manageDir && (await prisma.menu.count({ where: { parentId: manageDir.id } })
   });
 }
 
+const been = defaultMenus.find((item) => item.path === '/places');
+if (been && !(await prisma.menu.findFirst({ where: { path: been.path } }))) {
+  await prisma.menu.create({ data: been });
+  const manage = await prisma.menu.findFirst({ where: { path: '/manage', kind: 'directory' } });
+  if (manage && manage.sortOrder === 7) {
+    await prisma.menu.update({ where: { id: manage.id }, data: { sortOrder: 8 } });
+  }
+}
+
+const managePlaces = defaultManageMenus.find((item) => item.path === '/manage/places');
+const placesParent = await prisma.menu.findFirst({ where: { path: '/manage', kind: 'directory' } });
+if (
+  managePlaces &&
+  placesParent &&
+  !(await prisma.menu.findFirst({ where: { path: managePlaces.path } }))
+) {
+  await prisma.menu.create({ data: { ...managePlaces, parentId: placesParent.id } });
+}
+
 const roles = await prisma.role.findMany();
 const menus = await prisma.menu.findMany({ include: { roles: true } });
 for (const menu of menus) {
