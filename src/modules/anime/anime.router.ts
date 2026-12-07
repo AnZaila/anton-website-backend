@@ -6,7 +6,7 @@ import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
 import { removeStored } from '#src/lib/files.ts';
 import { readBody, readId } from '#src/lib/http.ts';
 import { prisma } from '#src/lib/prisma.ts';
-import { mediaUrl, optionalScore, plainScore, sortOrder } from '#src/lib/schemas.ts';
+import { httpUrl, mediaUrl, optionalScore, plainScore, sortOrder } from '#src/lib/schemas.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
 
 const statuses = ['watching', 'finished', 'shelved', 'planned'] as const;
@@ -14,6 +14,7 @@ const statuses = ['watching', 'finished', 'shelved', 'planned'] as const;
 const animeSchema = z.object({
   title: z.string().trim().min(1, { error: '写一个名字' }).max(160),
   coverUrl: mediaUrl,
+  url: httpUrl,
   description: z.string().trim().max(5000),
   status: z.enum(statuses, { error: '状态不正确' }),
   episodes: z
