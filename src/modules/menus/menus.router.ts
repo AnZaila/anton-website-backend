@@ -23,26 +23,31 @@ const icons = [
   'link',
 ] as const;
 
-const menuSchema = z.object({
-  label: z.string().trim().min(1, { error: '写一个菜单名' }).max(40),
-  path: z
-    .string()
-    .trim()
-    .min(1, { error: '写一个路径' })
-    .max(300)
-    .refine((value) => value.startsWith('/') || /^https?:\/\/\S+$/.test(value), {
-      error: '路径要以 / 开头，或写成 http 链接',
-    }),
-  icon: z.enum(icons, { error: '选一个图标' }),
-  placement: z.enum(['site', 'manage'], { error: '选择放在站点导航还是管理页' }),
-  parentId: z.number().int().positive().nullable(),
-  sortOrder,
-  visible: z.boolean({ error: '是否显示需要是布尔值' }),
-  roleIds: z
-    .array(z.number().int().positive())
-    .min(1, { error: '至少选一个角色' })
-    .max(20),
-});
+const menuSchema = z
+  .object({
+    label: z.string().trim().min(1, { error: '写一个名称' }).max(40),
+    path: z
+      .string()
+      .trim()
+      .max(300)
+      .refine((value) => value === '' || value.startsWith('/') || /^https?:\/\/\S+$/.test(value), {
+        error: '路径要以 / 开头，或写成 http 链接',
+      }),
+    icon: z.enum(icons, { error: '选一个图标' }),
+    kind: z.enum(['directory', 'menu'], { error: '选择目录或菜单' }),
+    parentId: z.number().int().positive().nullable(),
+    sortOrder,
+    visible: z.boolean({ error: '是否显示需要是布尔值' }),
+    roleIds: z
+      .array(z.number().int().positive())
+      .min(1, { error: '至少选一个角色' })
+      .max(20),
+  })
+  .superRefine((value, ctx) => {
+    if (value.kind === 'menu' && value.path.length === 0) {
+      ctx.addIssue({ code: 'custom', message: '菜单要写路径', path: ['path'] });
+    }
+  });
 
 const menuInclude = {
   roles: { include: { role: true }, orderBy: { roleId: 'asc' as const } },
@@ -53,7 +58,7 @@ type MenuRow = {
   label: string;
   path: string;
   icon: string;
-  placement: string;
+  kind: string;
   parentId: number | null;
   sortOrder: number;
   visible: boolean;
@@ -66,7 +71,7 @@ function present(item: MenuRow) {
     label: item.label,
     path: item.path,
     icon: item.icon,
-    placement: item.placement,
+    kind: item.kind,
     parentId: item.parentId,
     sortOrder: item.sortOrder,
     visible: item.visible,
@@ -74,23 +79,25 @@ function present(item: MenuRow) {
   };
 }
 
-async function assertParent(id: number | null, parentId: number | null, placement: string) {
+async function assertParent(id: number | null, parentId: number | null) {
   if (parentId == null) return;
   if (parentId === id) throw new RouteError(HttpStatusCodes.BAD_REQUEST, '不能把自己设成上级');
   let cursor: number | null = parentId;
   const seen = new Set<number>();
+  let depth = 0;
   while (cursor != null) {
     if (cursor === id) throw new RouteError(HttpStatusCodes.BAD_REQUEST, '不能选自己下面的菜单当上级');
     if (seen.has(cursor)) break;
     seen.add(cursor);
-    const parent: { placement: string; parentId: number | null } | null = await prisma.menu.findUnique({
+    const parent: { kind: string; parentId: number | null } | null = await prisma.menu.findUnique({
       where: { id: cursor },
-      select: { placement: true, parentId: true },
+      select: { kind: true, parentId: true },
     });
     if (!parent) throw new RouteError(HttpStatusCodes.BAD_REQUEST, '没有这个上级菜单');
-    if (parent.placement !== placement) {
-      throw new RouteError(HttpStatusCodes.BAD_REQUEST, '上级要和这项在同一组');
+    if (depth === 0 && parent.kind !== 'directory') {
+      throw new RouteError(HttpStatusCodes.BAD_REQUEST, '只能放到目录里');
     }
+    depth += 1;
     cursor = parent.parentId;
   }
 }
@@ -109,12 +116,8 @@ const router = Router();
 router.get('/', async (req, res) => {
   const header = req.header('authorization');
   const all = req.query.all === '1' && readAdminToken(header);
-  const placement = req.query.placement === 'site' || req.query.placement === 'manage' ? req.query.placement : undefined;
   const items = await prisma.menu.findMany({
-    where: {
-      ...(all ? {} : { visible: true, roles: { some: { role: { code: { in: callerRoleCodes(header) } } } } }),
-      placement: placement ?? (all ? undefined : 'site'),
-    },
+    where: all ? {} : { visible: true, roles: { some: { role: { code: { in: callerRoleCodes(header) } } } } },
     include: menuInclude,
     orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
   });
@@ -123,7 +126,7 @@ router.get('/', async (req, res) => {
 
 router.post('/', requireAuth, async (req, res) => {
   const { roleIds, ...input } = readBody(menuSchema, req.body);
-  await assertParent(null, input.parentId, input.placement);
+  await assertParent(null, input.parentId);
   const item = await prisma.menu.create({
     data: { ...input, roles: { create: await roleLinks(roleIds) } },
     include: menuInclude,
@@ -136,7 +139,11 @@ router.put('/:id', requireAuth, async (req, res) => {
   const { roleIds, ...input } = readBody(menuSchema, req.body);
   const existing = await prisma.menu.findUnique({ where: { id } });
   if (!existing) throw new RouteError(HttpStatusCodes.NOT_FOUND, '没有这项菜单');
-  await assertParent(id, input.parentId, input.placement);
+  if (input.kind === 'menu') {
+    const children = await prisma.menu.count({ where: { parentId: id } });
+    if (children > 0) throw new RouteError(HttpStatusCodes.BAD_REQUEST, '下面还有内容，先移走再改成菜单');
+  }
+  await assertParent(id, input.parentId);
   const links = await roleLinks(roleIds);
   const [, item] = await prisma.$transaction([
     prisma.menuRole.deleteMany({ where: { menuId: id } }),

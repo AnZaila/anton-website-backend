@@ -96,7 +96,7 @@ model Menu {
   label     String     @db.VarChar(40)
   path      String     @db.VarChar(300)
   icon      String     @default("link") @db.VarChar(40)
-  placement String     @default("site") @db.VarChar(20)
+  kind      String     @default("menu") @db.VarChar(20)
   sortOrder Int        @default(0)
   visible   Boolean    @default(true)
   parentId  Int?

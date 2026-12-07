@@ -14,24 +14,24 @@ export const defaultRoles = [
 ];
 
 export const defaultMenus = [
-  { label: '主页', path: '/', icon: 'home', placement: 'site', sortOrder: 1, visible: true },
-  { label: '帖子', path: '/posts', icon: 'article', placement: 'site', sortOrder: 2, visible: true },
-  { label: '项目', path: '/projects', icon: 'work', placement: 'site', sortOrder: 3, visible: true },
-  { label: '游戏', path: '/games', icon: 'game', placement: 'site', sortOrder: 4, visible: true },
-  { label: '番剧', path: '/anime', icon: 'movie', placement: 'site', sortOrder: 5, visible: true },
-  { label: '简历', path: '/resume', icon: 'resume', placement: 'site', sortOrder: 6, visible: true },
-  { label: '管理', path: '/manage', icon: 'manage', placement: 'site', sortOrder: 7, visible: true },
+  { label: '主页', path: '/', icon: 'home', kind: 'menu', sortOrder: 1, visible: true },
+  { label: '帖子', path: '/posts', icon: 'article', kind: 'menu', sortOrder: 2, visible: true },
+  { label: '项目', path: '/projects', icon: 'work', kind: 'menu', sortOrder: 3, visible: true },
+  { label: '游戏', path: '/games', icon: 'game', kind: 'menu', sortOrder: 4, visible: true },
+  { label: '番剧', path: '/anime', icon: 'movie', kind: 'menu', sortOrder: 5, visible: true },
+  { label: '简历', path: '/resume', icon: 'resume', kind: 'menu', sortOrder: 6, visible: true },
+  { label: '管理', path: '/manage', icon: 'manage', kind: 'directory', sortOrder: 7, visible: true },
 ];
 
 export const defaultManageMenus = [
-  { label: '菜单', path: '/manage/menus', icon: 'menu', placement: 'manage', sortOrder: 1, visible: true },
-  { label: '资料', path: '/manage/profile', icon: 'person', placement: 'manage', sortOrder: 2, visible: true },
-  { label: '技能', path: '/manage/skills', icon: 'code', placement: 'manage', sortOrder: 3, visible: true },
-  { label: '帖子', path: '/manage/posts', icon: 'article', placement: 'manage', sortOrder: 4, visible: true },
-  { label: '项目', path: '/manage/projects', icon: 'work', placement: 'manage', sortOrder: 5, visible: true },
-  { label: '游戏', path: '/manage/games', icon: 'game', placement: 'manage', sortOrder: 6, visible: true },
-  { label: '番剧', path: '/manage/anime', icon: 'movie', placement: 'manage', sortOrder: 7, visible: true },
-  { label: '简历', path: '/manage/resume', icon: 'resume', placement: 'manage', sortOrder: 8, visible: true },
+  { label: '菜单', path: '/manage/menus', icon: 'menu', kind: 'menu', sortOrder: 1, visible: true },
+  { label: '资料', path: '/manage/profile', icon: 'person', kind: 'menu', sortOrder: 2, visible: true },
+  { label: '技能', path: '/manage/skills', icon: 'code', kind: 'menu', sortOrder: 3, visible: true },
+  { label: '帖子', path: '/manage/posts', icon: 'article', kind: 'menu', sortOrder: 4, visible: true },
+  { label: '项目', path: '/manage/projects', icon: 'work', kind: 'menu', sortOrder: 5, visible: true },
+  { label: '游戏', path: '/manage/games', icon: 'game', kind: 'menu', sortOrder: 6, visible: true },
+  { label: '番剧', path: '/manage/anime', icon: 'movie', kind: 'menu', sortOrder: 7, visible: true },
+  { label: '简历', path: '/manage/resume', icon: 'resume', kind: 'menu', sortOrder: 8, visible: true },
 ];
 
 export const defaultSkills = [

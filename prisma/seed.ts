@@ -34,8 +34,11 @@ if ((await prisma.menu.count()) === 0) {
   await prisma.menu.createMany({ data: defaultMenus });
 }
 
-if ((await prisma.menu.count({ where: { placement: 'manage' } })) === 0) {
-  await prisma.menu.createMany({ data: defaultManageMenus });
+const manageDir = await prisma.menu.findFirst({ where: { path: '/manage', kind: 'directory' } });
+if (manageDir && (await prisma.menu.count({ where: { parentId: manageDir.id } })) === 0) {
+  await prisma.menu.createMany({
+    data: defaultManageMenus.map((item) => ({ ...item, parentId: manageDir.id })),
+  });
 }
 
 const roles = await prisma.role.findMany();
