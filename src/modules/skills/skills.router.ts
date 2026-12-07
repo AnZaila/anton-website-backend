@@ -6,7 +6,7 @@ import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
 import { removeStored } from '#src/lib/files.ts';
 import { readBody, readId } from '#src/lib/http.ts';
 import { prisma } from '#src/lib/prisma.ts';
-import { mediaUrl, sortOrder } from '#src/lib/schemas.ts';
+import { httpUrl, mediaUrl, sortOrder } from '#src/lib/schemas.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
 
 const skillSchema = z.object({
@@ -18,6 +18,7 @@ const skillSchema = z.object({
     .min(1, { error: '熟练程度从 1 开始' })
     .max(5, { error: '熟练程度最高 5' }),
   iconUrl: mediaUrl,
+  url: httpUrl,
   sortOrder,
 });
 
