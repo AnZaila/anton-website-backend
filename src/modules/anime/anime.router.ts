@@ -6,7 +6,7 @@ import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
 import { removeStored } from '#src/lib/files.ts';
 import { readBody, readId } from '#src/lib/http.ts';
 import { prisma } from '#src/lib/prisma.ts';
-import { mediaUrl, optionalScore, sortOrder } from '#src/lib/schemas.ts';
+import { mediaUrl, optionalScore, plainScore, sortOrder } from '#src/lib/schemas.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
 
 const statuses = ['watching', 'finished', 'shelved', 'planned'] as const;
@@ -32,20 +32,20 @@ const router = Router();
 
 router.get('/', async (_req, res) => {
   const items = await prisma.anime.findMany({ orderBy: order });
-  res.status(HttpStatusCodes.OK).json({ items });
+  res.status(HttpStatusCodes.OK).json({ items: items.map(withScore) });
 });
 
 router.get('/:id', async (req, res) => {
   const id = readId(req.params.id);
   const item = await prisma.anime.findUnique({ where: { id } });
   if (!item) throw new RouteError(HttpStatusCodes.NOT_FOUND, '没有这部番剧');
-  res.status(HttpStatusCodes.OK).json(item);
+  res.status(HttpStatusCodes.OK).json(withScore(item));
 });
 
 router.post('/', requireAuth, async (req, res) => {
   const input = readBody(animeSchema, req.body);
   const item = await prisma.anime.create({ data: input });
-  res.status(HttpStatusCodes.CREATED).json(item);
+  res.status(HttpStatusCodes.CREATED).json(withScore(item));
 });
 
 router.put('/:id', requireAuth, async (req, res) => {
@@ -57,7 +57,7 @@ router.put('/:id', requireAuth, async (req, res) => {
   if (existing.coverUrl !== input.coverUrl)
     await removeStored(existing.coverUrl);
   const item = await prisma.anime.update({ where: { id }, data: input });
-  res.status(HttpStatusCodes.OK).json(item);
+  res.status(HttpStatusCodes.OK).json(withScore(item));
 });
 
 router.delete('/:id', requireAuth, async (req, res) => {
@@ -69,5 +69,9 @@ router.delete('/:id', requireAuth, async (req, res) => {
   await prisma.anime.delete({ where: { id } });
   res.status(HttpStatusCodes.NO_CONTENT).end();
 });
+
+function withScore<T extends { rating: { toString(): string } | null }>(item: T) {
+  return { ...item, rating: plainScore(item.rating) };
+}
 
 export default router;

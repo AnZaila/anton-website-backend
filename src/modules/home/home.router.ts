@@ -2,6 +2,7 @@ import { Router } from 'express';
 
 import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
 import { prisma } from '#src/lib/prisma.ts';
+import { plainScore } from '#src/lib/schemas.ts';
 import { splitTags } from '#src/lib/tags.ts';
 import { getProfile } from '#src/modules/profile/profile.service.ts';
 
@@ -50,8 +51,8 @@ router.get('/', async (_req, res) => {
       tags: splitTags(project.tags),
     })),
     posts,
-    playing,
-    watching,
+    playing: playing ? { ...playing, rating: plainScore(playing.rating) } : null,
+    watching: watching ? { ...watching, rating: plainScore(watching.rating) } : null,
   });
 });
 
