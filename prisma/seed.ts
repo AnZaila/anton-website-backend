@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 
 import {
+  defaultManageMenus,
   defaultMenus,
   defaultPost,
   defaultProfile,
@@ -31,6 +32,10 @@ for (const role of defaultRoles) {
 
 if ((await prisma.menu.count()) === 0) {
   await prisma.menu.createMany({ data: defaultMenus });
+}
+
+if ((await prisma.menu.count({ where: { placement: 'manage' } })) === 0) {
+  await prisma.menu.createMany({ data: defaultManageMenus });
 }
 
 const roles = await prisma.role.findMany();

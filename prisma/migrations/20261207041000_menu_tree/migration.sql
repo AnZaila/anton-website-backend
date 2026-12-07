@@ -1,0 +1,7 @@
+-- AlterTable
+ALTER TABLE `Menu`
+  ADD COLUMN `placement` VARCHAR(20) NOT NULL DEFAULT 'site',
+  ADD COLUMN `parentId` INTEGER NULL;
+
+-- AddForeignKey
+ALTER TABLE `Menu` ADD CONSTRAINT `Menu_parentId_fkey` FOREIGN KEY (`parentId`) REFERENCES `Menu`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
