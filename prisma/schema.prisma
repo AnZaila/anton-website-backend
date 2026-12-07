@@ -94,6 +94,7 @@ model Place {
   latitude  Float
   longitude Float
   visitedAt DateTime?
+  images    String    @default("[]") @db.Text
   sortOrder Int       @default(0)
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt

@@ -3,9 +3,10 @@ import { z } from 'zod';
 
 import { RouteError } from '#src/common/classes/route-errors.ts';
 import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
+import { removeStored } from '#src/lib/files.ts';
 import { readBody, readId } from '#src/lib/http.ts';
 import { prisma } from '#src/lib/prisma.ts';
-import { sortOrder } from '#src/lib/schemas.ts';
+import { mediaUrl, sortOrder } from '#src/lib/schemas.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
 
 const dayPattern = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -26,6 +27,7 @@ const placeSchema = z.object({
     .trim()
     .regex(dayPattern, { error: '日期不正确' })
     .nullable(),
+  images: z.array(mediaUrl).max(12, { error: '最多 12 张图片' }),
   sortOrder,
 });
 
@@ -40,6 +42,20 @@ function readDay(value: string | null): Date | null {
   return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
 }
 
+function parseImages(value: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is string => typeof item === 'string');
+  } catch {
+    return [];
+  }
+}
+
+function present<T extends { images: string }>(item: T) {
+  return { ...item, images: parseImages(item.images) };
+}
+
 function toData(input: z.infer<typeof placeSchema>) {
   return {
     name: input.name,
@@ -47,6 +63,7 @@ function toData(input: z.infer<typeof placeSchema>) {
     latitude: round6(input.latitude),
     longitude: round6(input.longitude),
     visitedAt: readDay(input.visitedAt),
+    images: JSON.stringify(input.images),
     sortOrder: input.sortOrder,
   };
 }
@@ -61,13 +78,13 @@ const router = Router();
 
 router.get('/', async (_req, res) => {
   const items = await prisma.place.findMany({ orderBy: order });
-  res.status(HttpStatusCodes.OK).json({ items });
+  res.status(HttpStatusCodes.OK).json({ items: items.map(present) });
 });
 
 router.post('/', requireAuth, async (req, res) => {
   const input = readBody(placeSchema, req.body);
   const item = await prisma.place.create({ data: toData(input) });
-  res.status(HttpStatusCodes.CREATED).json(item);
+  res.status(HttpStatusCodes.CREATED).json(present(item));
 });
 
 router.put('/:id', requireAuth, async (req, res) => {
@@ -75,14 +92,19 @@ router.put('/:id', requireAuth, async (req, res) => {
   const input = readBody(placeSchema, req.body);
   const existing = await prisma.place.findUnique({ where: { id } });
   if (!existing) throw new RouteError(HttpStatusCodes.NOT_FOUND, '没有这个地方');
+  const next = new Set(input.images);
+  for (const url of parseImages(existing.images)) {
+    if (!next.has(url)) await removeStored(url);
+  }
   const item = await prisma.place.update({ where: { id }, data: toData(input) });
-  res.status(HttpStatusCodes.OK).json(item);
+  res.status(HttpStatusCodes.OK).json(present(item));
 });
 
 router.delete('/:id', requireAuth, async (req, res) => {
   const id = readId(req.params.id);
   const existing = await prisma.place.findUnique({ where: { id } });
   if (!existing) throw new RouteError(HttpStatusCodes.NOT_FOUND, '没有这个地方');
+  for (const url of parseImages(existing.images)) await removeStored(url);
   await prisma.place.delete({ where: { id } });
   res.status(HttpStatusCodes.NO_CONTENT).end();
 });
