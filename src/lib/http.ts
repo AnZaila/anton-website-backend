@@ -24,7 +24,7 @@ export function readId(value: unknown): string {
 }
 
 export function readQueryText(value: unknown) {
-  const raw = Array.isArray(value) ? value[0] : value;
+  const raw = Array.isArray(value) ? (value as unknown[])[0] : value;
   return (typeof raw === 'string' ? raw.trim() : '').slice(0, 80);
 }
 

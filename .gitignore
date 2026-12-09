@@ -12,3 +12,6 @@ config/.env.production
 # Uploaded covers and resumes
 uploads/*
 !uploads/.gitkeep
+
+# Local database dump. Schema change scripts in sql/ stay tracked.
+sql/init.sql
