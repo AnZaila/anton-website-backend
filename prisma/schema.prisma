@@ -90,6 +90,8 @@ model Anime {
   status      String   @db.VarChar(20)
   episodes    Int?
   rating      Decimal? @db.Decimal(4, 2)
+  releasedAt  DateTime?
+  tags        String   @default("") @db.VarChar(300)
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

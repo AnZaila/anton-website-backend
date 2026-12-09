@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE `Anime`
+  ADD COLUMN `releasedAt` DATETIME(3) NULL,
+  ADD COLUMN `tags` VARCHAR(300) NOT NULL DEFAULT '';
