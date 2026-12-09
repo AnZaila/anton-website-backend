@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { RouteError } from '#src/common/classes/route-errors.ts';
 import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
 import { removeStored } from '#src/lib/files.ts';
-import { readBody, readId } from '#src/lib/http.ts';
+import { readBody, readId, readPage } from '#src/lib/http.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { httpUrl, mediaUrl, sortOrder } from '#src/lib/schemas.ts';
 import { joinTags, splitTags } from '#src/lib/tags.ts';
@@ -49,9 +49,32 @@ const order = [
 
 const router = Router();
 
-router.get('/', async (_req, res) => {
-  const rows = await prisma.project.findMany({ orderBy: order });
-  res.status(HttpStatusCodes.OK).json({ items: rows.map(toProject) });
+router.get('/', async (req, res) => {
+  const { page, pageSize, skip } = readPage(req.query.page, req.query.pageSize);
+  const tag = typeof req.query.tag === 'string' ? req.query.tag.trim() : '';
+  const where = tag
+    ? {
+        OR: [
+          { tags: tag },
+          { tags: { startsWith: `${tag}, ` } },
+          { tags: { endsWith: `, ${tag}` } },
+          { tags: { contains: `, ${tag}, ` } },
+        ],
+      }
+    : {};
+  const [rows, total, tagRows] = await Promise.all([
+    prisma.project.findMany({ where, orderBy: order, skip, take: pageSize }),
+    prisma.project.count({ where }),
+    prisma.project.findMany({ select: { tags: true } }),
+  ]);
+  const tags = [...new Set(tagRows.flatMap((row) => splitTags(row.tags)))];
+  res.status(HttpStatusCodes.OK).json({
+    items: rows.map(toProject),
+    total,
+    page,
+    pageSize,
+    tags,
+  });
 });
 
 router.get('/:id', async (req, res) => {

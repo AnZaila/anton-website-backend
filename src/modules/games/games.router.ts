@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { RouteError } from '#src/common/classes/route-errors.ts';
 import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
 import { removeStored } from '#src/lib/files.ts';
-import { readBody, readId } from '#src/lib/http.ts';
+import { readBody, readId, readPage } from '#src/lib/http.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { httpUrl, mediaUrl, optionalScore, plainScore, sortOrder } from '#src/lib/schemas.ts';
 import { joinTags, splitTags } from '#src/lib/tags.ts';
@@ -89,9 +89,16 @@ function toData(input: z.infer<typeof gameSchema>) {
 
 const router = Router();
 
-router.get('/', async (_req, res) => {
-  const items = await prisma.game.findMany({ orderBy: order });
-  res.status(HttpStatusCodes.OK).json({ items: items.map(presentGame) });
+router.get('/', async (req, res) => {
+  const { page, pageSize, skip } = readPage(req.query.page, req.query.pageSize);
+  const raw = typeof req.query.status === 'string' ? req.query.status : '';
+  const status = statuses.find((item) => item === raw);
+  const where = status ? { status } : {};
+  const [items, total] = await Promise.all([
+    prisma.game.findMany({ where, orderBy: order, skip, take: pageSize }),
+    prisma.game.count({ where }),
+  ]);
+  res.status(HttpStatusCodes.OK).json({ items: items.map(presentGame), total, page, pageSize });
 });
 
 router.get('/:id', async (req, res) => {
