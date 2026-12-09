@@ -9,8 +9,18 @@ import { getProfile } from '#src/modules/profile/profile.service.ts';
 
 const router = Router();
 
+function parseImages(value: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is string => typeof item === 'string');
+  } catch {
+    return [];
+  }
+}
+
 router.get('/', async (_req, res) => {
-  const [profile, skills, projects, posts, playing, watching, marquees] =
+  const [profile, skills, projects, posts, playing, watching, place, marquees] =
     await Promise.all([
       getProfile(),
       prisma.skill.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }),
@@ -42,6 +52,9 @@ router.get('/', async (_req, res) => {
         where: { status: 'watching' },
         orderBy: [{ sortOrder: 'asc' }, { id: 'desc' }],
       }),
+      prisma.place.findFirst({
+        orderBy: [{ visitedAt: 'desc' }, { sortOrder: 'asc' }, { id: 'desc' }],
+      }),
       prisma.marquee.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }),
     ]);
 
@@ -55,6 +68,7 @@ router.get('/', async (_req, res) => {
     posts,
     playing: playing ? presentGame(playing) : null,
     watching: watching ? presentAnime(watching) : null,
+    place: place ? { ...place, images: parseImages(place.images) } : null,
     marquees,
   });
 });
