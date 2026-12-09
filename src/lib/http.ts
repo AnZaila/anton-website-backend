@@ -23,6 +23,11 @@ export function readId(value: unknown): string {
   return id;
 }
 
+export function readQueryText(value: unknown) {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return (typeof raw === 'string' ? raw.trim() : '').slice(0, 80);
+}
+
 export function readPage(pageValue: unknown, sizeValue: unknown) {
   const pageRaw = Number(Array.isArray(pageValue) ? pageValue[0] : pageValue);
   const sizeRaw = Number(Array.isArray(sizeValue) ? sizeValue[0] : sizeValue);

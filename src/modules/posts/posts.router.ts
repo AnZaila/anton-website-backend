@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { RouteError } from '#src/common/classes/route-errors.ts';
 import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
 import { removeStored } from '#src/lib/files.ts';
-import { readBody, readId, readPage } from '#src/lib/http.ts';
+import { readBody, readId, readPage, readQueryText } from '#src/lib/http.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { mediaUrl } from '#src/lib/schemas.ts';
 import { slugify } from '#src/lib/slug.ts';
@@ -54,7 +54,13 @@ router.get('/', async (req, res) => {
   const includeDrafts =
     req.query.all === '1' && readAdminToken(req.header('authorization'));
   const { page, pageSize, skip } = readPage(req.query.page, req.query.pageSize);
-  const where = includeDrafts ? {} : { published: true };
+  const q = readQueryText(req.query.q);
+  const where = {
+    ...(includeDrafts ? {} : { published: true }),
+    ...(q
+      ? { OR: [{ title: { contains: q } }, { summary: { contains: q } }] }
+      : {}),
+  };
   const [items, total] = await Promise.all([
     prisma.post.findMany({
       where,

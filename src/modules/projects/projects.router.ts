@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { RouteError } from '#src/common/classes/route-errors.ts';
 import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
 import { removeStored } from '#src/lib/files.ts';
-import { readBody, readId, readPage } from '#src/lib/http.ts';
+import { readBody, readId, readPage, readQueryText } from '#src/lib/http.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { httpUrl, mediaUrl, sortOrder } from '#src/lib/schemas.ts';
 import { joinTags, splitTags } from '#src/lib/tags.ts';
@@ -52,16 +52,33 @@ const router = Router();
 router.get('/', async (req, res) => {
   const { page, pageSize, skip } = readPage(req.query.page, req.query.pageSize);
   const tag = typeof req.query.tag === 'string' ? req.query.tag.trim() : '';
-  const where = tag
-    ? {
-        OR: [
-          { tags: tag },
-          { tags: { startsWith: `${tag}, ` } },
-          { tags: { endsWith: `, ${tag}` } },
-          { tags: { contains: `, ${tag}, ` } },
-        ],
-      }
-    : {};
+  const q = readQueryText(req.query.q);
+  const filters = [
+    ...(tag
+      ? [
+          {
+            OR: [
+              { tags: tag },
+              { tags: { startsWith: `${tag}, ` } },
+              { tags: { endsWith: `, ${tag}` } },
+              { tags: { contains: `, ${tag}, ` } },
+            ],
+          },
+        ]
+      : []),
+    ...(q
+      ? [
+          {
+            OR: [
+              { name: { contains: q } },
+              { summary: { contains: q } },
+              { tags: { contains: q } },
+            ],
+          },
+        ]
+      : []),
+  ];
+  const where = filters.length > 0 ? { AND: filters } : {};
   const [rows, total, tagRows] = await Promise.all([
     prisma.project.findMany({ where, orderBy: order, skip, take: pageSize }),
     prisma.project.count({ where }),
