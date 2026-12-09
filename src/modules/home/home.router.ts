@@ -4,6 +4,7 @@ import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { plainScore } from '#src/lib/schemas.ts';
 import { splitTags } from '#src/lib/tags.ts';
+import { presentGame } from '#src/modules/games/games.router.ts';
 import { getProfile } from '#src/modules/profile/profile.service.ts';
 
 const router = Router();
@@ -51,7 +52,7 @@ router.get('/', async (_req, res) => {
       tags: splitTags(project.tags),
     })),
     posts,
-    playing: playing ? { ...playing, rating: plainScore(playing.rating) } : null,
+    playing: playing ? presentGame(playing) : null,
     watching: watching ? { ...watching, rating: plainScore(watching.rating) } : null,
   });
 });

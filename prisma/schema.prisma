@@ -69,6 +69,13 @@ model Game {
   status      String   @db.VarChar(20)
   platform    String   @default("") @db.VarChar(80)
   rating      Decimal? @db.Decimal(4, 2)
+  price       String   @default("") @db.VarChar(40)
+  releasedAt  DateTime?
+  playedAt    DateTime?
+  developer   String   @default("") @db.VarChar(120)
+  publisher   String   @default("") @db.VarChar(120)
+  tags        String   @default("") @db.VarChar(300)
+  images      String   @default("[]") @db.Text
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
