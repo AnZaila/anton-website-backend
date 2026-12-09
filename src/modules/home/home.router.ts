@@ -1,6 +1,7 @@
 import { Router } from 'express';
 
 import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
+import { parseImages } from '#src/lib/images.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { splitTags } from '#src/lib/tags.ts';
 import { presentAnime } from '#src/modules/anime/anime.router.ts';
@@ -8,16 +9,6 @@ import { presentGame } from '#src/modules/games/games.router.ts';
 import { getProfile } from '#src/modules/profile/profile.service.ts';
 
 const router = Router();
-
-function parseImages(value: string): string[] {
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is string => typeof item === 'string');
-  } catch {
-    return [];
-  }
-}
 
 router.get('/', async (_req, res) => {
   const [profile, skills, projects, posts, playing, watching, place, marquees] =

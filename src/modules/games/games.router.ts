@@ -3,17 +3,16 @@ import { z } from 'zod';
 
 import { RouteError } from '#src/common/classes/route-errors.ts';
 import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
+import { dayField, readDay } from '#src/lib/dates.ts';
 import { removeStored } from '#src/lib/files.ts';
 import { readBody, readId, readPage, readQueryText } from '#src/lib/http.ts';
+import { parseImages } from '#src/lib/images.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { httpUrl, mediaUrl, optionalScore, plainScore, sortOrder } from '#src/lib/schemas.ts';
 import { joinTags, splitTags } from '#src/lib/tags.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
 
 const statuses = ['playing', 'finished', 'shelved', 'wishlist'] as const;
-const dayPattern = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-const day = z.string().trim().regex(dayPattern, { error: '日期不正确' }).nullable();
 
 const gameSchema = z.object({
   title: z.string().trim().min(1, { error: '写一个名字' }).max(160),
@@ -24,8 +23,8 @@ const gameSchema = z.object({
   platform: z.string().trim().max(80),
   rating: optionalScore,
   price: z.string().trim().max(40, { error: '价格太长' }),
-  releasedAt: day,
-  playedAt: day,
+  releasedAt: dayField,
+  playedAt: dayField,
   developer: z.string().trim().max(120, { error: '开发商太长' }),
   publisher: z.string().trim().max(120, { error: '发行商太长' }),
   tags: z.array(z.string().trim().min(1).max(24)).max(12),
@@ -40,23 +39,6 @@ type GameRow = {
   tags: string;
   images: string;
 };
-
-function readDay(value: string | null): Date | null {
-  if (!value) return null;
-  const match = dayPattern.exec(value);
-  if (!match) return null;
-  return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-}
-
-function parseImages(value: string): string[] {
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is string => typeof item === 'string');
-  } catch {
-    return [];
-  }
-}
 
 export function presentGame<T extends GameRow>(item: T) {
   return {

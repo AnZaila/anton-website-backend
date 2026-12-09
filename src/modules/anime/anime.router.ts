@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { RouteError } from '#src/common/classes/route-errors.ts';
 import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
+import { dayField, readDay } from '#src/lib/dates.ts';
 import { removeStored } from '#src/lib/files.ts';
 import { readBody, readId, readPage, readQueryText } from '#src/lib/http.ts';
 import { prisma } from '#src/lib/prisma.ts';
@@ -11,9 +12,6 @@ import { joinTags, splitTags } from '#src/lib/tags.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
 
 const statuses = ['watching', 'finished', 'shelved', 'planned'] as const;
-const dayPattern = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-const day = z.string().trim().regex(dayPattern, { error: '日期不正确' }).nullable();
 
 const animeSchema = z.object({
   title: z.string().trim().min(1, { error: '写一个名字' }).max(160),
@@ -28,7 +26,7 @@ const animeSchema = z.object({
     .max(9999)
     .nullable(),
   rating: optionalScore,
-  releasedAt: day,
+  releasedAt: dayField,
   tags: z.array(z.string().trim().min(1).max(24)).max(12),
   sortOrder,
 });
@@ -39,13 +37,6 @@ type AnimeRow = {
   rating: { toString(): string } | null;
   tags: string;
 };
-
-function readDay(value: string | null): Date | null {
-  if (!value) return null;
-  const match = dayPattern.exec(value);
-  if (!match) return null;
-  return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-}
 
 export function presentAnime<T extends AnimeRow>(item: T) {
   return {

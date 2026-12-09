@@ -3,13 +3,14 @@ import { z } from 'zod';
 
 import { RouteError } from '#src/common/classes/route-errors.ts';
 import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
+import { dayField, readDay } from '#src/lib/dates.ts';
 import { removeStored } from '#src/lib/files.ts';
 import { readBody, readId } from '#src/lib/http.ts';
+import { parseImages } from '#src/lib/images.ts';
+import { round6 } from '#src/lib/numbers.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { mediaUrl, sortOrder } from '#src/lib/schemas.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
-
-const dayPattern = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 const placeSchema = z.object({
   name: z.string().trim().min(1, { error: '写一个地名' }).max(80),
@@ -22,35 +23,10 @@ const placeSchema = z.object({
     .number({ error: '经度需要是数字' })
     .min(-180, { error: '经度超出范围' })
     .max(180, { error: '经度超出范围' }),
-  visitedAt: z
-    .string()
-    .trim()
-    .regex(dayPattern, { error: '日期不正确' })
-    .nullable(),
+  visitedAt: dayField,
   images: z.array(mediaUrl).max(12, { error: '最多 12 张图片' }),
   sortOrder,
 });
-
-function round6(value: number) {
-  return Math.round(value * 1e6) / 1e6;
-}
-
-function readDay(value: string | null): Date | null {
-  if (!value) return null;
-  const match = dayPattern.exec(value);
-  if (!match) return null;
-  return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-}
-
-function parseImages(value: string): string[] {
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is string => typeof item === 'string');
-  } catch {
-    return [];
-  }
-}
 
 function present<T extends { images: string }>(item: T) {
   return { ...item, images: parseImages(item.images) };
