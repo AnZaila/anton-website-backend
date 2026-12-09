@@ -97,6 +97,16 @@ model Anime {
   updatedAt   DateTime @updatedAt
 }
 
+model Marquee {
+  id        String   @id @default(uuid()) @db.Char(36)
+  name      String   @db.VarChar(80)
+  imageUrl  String   @default("") @db.VarChar(300)
+  url       String   @default("") @db.VarChar(300)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model Place {
   id        String    @id @default(uuid()) @db.Char(36)
   name      String    @db.VarChar(80)

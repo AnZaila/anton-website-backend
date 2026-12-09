@@ -10,7 +10,7 @@ import { getProfile } from '#src/modules/profile/profile.service.ts';
 const router = Router();
 
 router.get('/', async (_req, res) => {
-  const [profile, skills, projects, posts, playing, watching] =
+  const [profile, skills, projects, posts, playing, watching, marquees] =
     await Promise.all([
       getProfile(),
       prisma.skill.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }),
@@ -42,6 +42,7 @@ router.get('/', async (_req, res) => {
         where: { status: 'watching' },
         orderBy: [{ sortOrder: 'asc' }, { id: 'desc' }],
       }),
+      prisma.marquee.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }),
     ]);
 
   res.status(HttpStatusCodes.OK).json({
@@ -54,6 +55,7 @@ router.get('/', async (_req, res) => {
     posts,
     playing: playing ? presentGame(playing) : null,
     watching: watching ? presentAnime(watching) : null,
+    marquees,
   });
 });
 

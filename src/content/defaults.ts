@@ -35,6 +35,7 @@ export const defaultManageMenus = [
   { label: '番剧', path: '/manage/anime', icon: 'movie', kind: 'menu', sortOrder: 7, visible: true },
   { label: '简历', path: '/manage/resume', icon: 'description', kind: 'menu', sortOrder: 8, visible: true },
   { label: '去过', path: '/manage/places', icon: 'place', kind: 'menu', sortOrder: 10, visible: true },
+  { label: '跑马灯', path: '/manage/marquee', icon: 'view_carousel', kind: 'menu', sortOrder: 11, visible: true },
 ];
 
 export const defaultSkills = [

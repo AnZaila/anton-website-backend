@@ -60,6 +60,16 @@ if (
   await prisma.menu.create({ data: { ...managePlaces, parentId: placesParent.id } });
 }
 
+const manageMarquee = defaultManageMenus.find((item) => item.path === '/manage/marquee');
+const marqueeParent = await prisma.menu.findFirst({ where: { path: '/manage', kind: 'directory' } });
+if (
+  manageMarquee &&
+  marqueeParent &&
+  !(await prisma.menu.findFirst({ where: { path: manageMarquee.path } }))
+) {
+  await prisma.menu.create({ data: { ...manageMarquee, parentId: marqueeParent.id } });
+}
+
 const roles = await prisma.role.findMany();
 const menus = await prisma.menu.findMany({ include: { roles: true } });
 for (const menu of menus) {
