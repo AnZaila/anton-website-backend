@@ -13,5 +13,6 @@ config/.env.production
 uploads/*
 !uploads/.gitkeep
 
-# Local database dump. Schema change scripts in sql/ stay tracked.
+# sql/init.sql is initial data and stays out of git.
+# Schema changes go in sql/YYYYMMDD.sql and are tracked.
 sql/init.sql
