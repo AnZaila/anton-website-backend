@@ -128,17 +128,18 @@ model Role {
 }
 
 model Menu {
-  id        String     @id @default(uuid()) @db.Char(36)
-  label     String     @db.VarChar(40)
-  path      String     @db.VarChar(300)
-  icon      String     @default("link") @db.VarChar(80)
-  kind      String     @default("menu") @db.VarChar(20)
-  sortOrder Int        @default(0)
-  visible   Boolean    @default(true)
-  parentId  String?    @db.Char(36)
-  parent    Menu?      @relation("MenuTree", fields: [parentId], references: [id], onDelete: Restrict)
-  children  Menu[]     @relation("MenuTree")
-  roles     MenuRole[]
+  id              String     @id @default(uuid()) @db.Char(36)
+  label           String     @db.VarChar(40)
+  path            String     @db.VarChar(300)
+  icon            String     @default("link") @db.VarChar(80)
+  kind            String     @default("menu") @db.VarChar(20)
+  permissionCode  String     @default("") @db.VarChar(80)
+  sortOrder       Int        @default(0)
+  visible         Boolean    @default(true)
+  parentId        String?    @db.Char(36)
+  parent          Menu?      @relation("MenuTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children        Menu[]     @relation("MenuTree")
+  roles           MenuRole[]
 }
 
 model MenuRole {
