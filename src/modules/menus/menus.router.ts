@@ -3,15 +3,23 @@ import { z } from 'zod';
 
 import { RouteError } from '#src/common/classes/route-errors.ts';
 import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
+import { assertPermission } from '#src/lib/access.ts';
 import { readBody, readId } from '#src/lib/http.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { sortOrder } from '#src/lib/schemas.ts';
 import { callerRoleCodes, readAdminToken } from '#src/lib/token.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
+import { requirePermission } from '#src/middleware/require-permission.ts';
 
 const idSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, {
   error: '编号不正确',
 });
+
+const permissionCode = z
+  .string()
+  .trim()
+  .max(80)
+  .regex(/^$|^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/, { error: '权限码格式为 resource:action' });
 
 const menuSchema = z
   .object({
@@ -29,50 +37,50 @@ const menuSchema = z
       .min(1, { error: '选一个图标' })
       .max(80)
       .regex(/^[a-z0-9_]+$/, { error: '选一个图标' }),
-    kind: z.enum(['directory', 'menu'], { error: '选择目录或菜单' }),
+    kind: z.enum(['directory', 'menu', 'button'], { error: '选择目录、菜单或按钮' }),
+    permissionCode,
     parentId: idSchema.nullable(),
     sortOrder,
     visible: z.boolean({ error: '是否显示需要是布尔值' }),
-    roleIds: z.array(idSchema).min(1, { error: '至少选一个角色' }).max(20),
   })
   .superRefine((value, ctx) => {
     if (value.kind === 'menu' && value.path.length === 0) {
       ctx.addIssue({ code: 'custom', message: '菜单要写路径', path: ['path'] });
     }
+    if (value.kind === 'button' && value.permissionCode.length === 0) {
+      ctx.addIssue({ code: 'custom', message: '按钮要写权限码', path: ['permissionCode'] });
+    }
   });
 
-const menuInclude = {
-  roles: { include: { role: true }, orderBy: { roleId: 'asc' as const } },
-} as const;
-
-type MenuRow = {
+function present(item: {
   id: string;
   label: string;
   path: string;
   icon: string;
   kind: string;
+  permissionCode: string;
   parentId: string | null;
   sortOrder: number;
   visible: boolean;
-  roles: { role: { id: string; code: string; name: string } }[];
-};
-
-function present(item: MenuRow) {
+}) {
   return {
     id: item.id,
     label: item.label,
     path: item.path,
     icon: item.icon,
     kind: item.kind,
+    permissionCode: item.permissionCode,
     parentId: item.parentId,
     sortOrder: item.sortOrder,
     visible: item.visible,
-    roles: item.roles.map((link) => link.role),
   };
 }
 
-async function assertParent(id: string | null, parentId: string | null) {
-  if (parentId == null) return;
+async function assertParent(id: string | null, parentId: string | null, kind: string) {
+  if (parentId == null) {
+    if (kind === 'button') throw new RouteError(HttpStatusCodes.BAD_REQUEST, '按钮要放到菜单下面');
+    return;
+  }
   if (parentId === id) throw new RouteError(HttpStatusCodes.BAD_REQUEST, '不能把自己设成上级');
   let cursor: string | null = parentId;
   const seen = new Set<string>();
@@ -86,69 +94,83 @@ async function assertParent(id: string | null, parentId: string | null) {
       select: { kind: true, parentId: true },
     });
     if (!parent) throw new RouteError(HttpStatusCodes.BAD_REQUEST, '没有这个上级菜单');
-    if (depth === 0 && parent.kind !== 'directory') {
-      throw new RouteError(HttpStatusCodes.BAD_REQUEST, '只能放到目录里');
+    if (depth === 0) {
+      if (kind === 'button') {
+        if (parent.kind !== 'menu' && parent.kind !== 'directory') {
+          throw new RouteError(HttpStatusCodes.BAD_REQUEST, '按钮要放到菜单下面');
+        }
+      } else if (parent.kind !== 'directory') {
+        throw new RouteError(HttpStatusCodes.BAD_REQUEST, '只能放到目录里');
+      }
     }
     depth += 1;
     cursor = parent.parentId;
   }
 }
 
-async function roleLinks(roleIds: string[]) {
-  const unique = [...new Set(roleIds)];
-  const found = await prisma.role.findMany({ where: { id: { in: unique } } });
-  if (found.length !== unique.length) {
-    throw new RouteError(HttpStatusCodes.BAD_REQUEST, '有不存在的角色');
-  }
-  return unique.map((roleId) => ({ roleId }));
+async function bindToAdmin(menuId: string) {
+  const admin = await prisma.role.findUnique({ where: { code: 'admin' } });
+  if (!admin) return;
+  await prisma.menuRole.create({ data: { menuId, roleId: admin.id } });
 }
+
+const menuFields = {
+  id: true,
+  label: true,
+  path: true,
+  icon: true,
+  kind: true,
+  permissionCode: true,
+  parentId: true,
+  sortOrder: true,
+  visible: true,
+} as const;
 
 const router = Router();
 
 router.get('/', async (req, res) => {
   const header = req.header('authorization');
   const all = req.query.all === '1' && readAdminToken(header);
+  if (all) await assertPermission(header, 'menus:view', 'menus:write', 'roles:view', 'roles:write');
   const items = await prisma.menu.findMany({
-    where: all ? {} : { visible: true, roles: { some: { role: { code: { in: callerRoleCodes(header) } } } } },
-    include: menuInclude,
+    where: all
+      ? {}
+      : {
+          visible: true,
+          kind: { not: 'button' },
+          roles: { some: { role: { code: { in: callerRoleCodes(header) } } } },
+        },
+    select: menuFields,
     orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
   });
   res.status(HttpStatusCodes.OK).json({ items: items.map(present) });
 });
 
-router.post('/', requireAuth, async (req, res) => {
-  const { roleIds, ...input } = readBody(menuSchema, req.body);
-  await assertParent(null, input.parentId);
-  const item = await prisma.menu.create({
-    data: { ...input, roles: { create: await roleLinks(roleIds) } },
-    include: menuInclude,
-  });
+router.post('/', requireAuth, requirePermission('menus:write'), async (req, res) => {
+  const input = readBody(menuSchema, req.body);
+  if (input.kind === 'button') input.path = '';
+  await assertParent(null, input.parentId, input.kind);
+  const item = await prisma.menu.create({ data: input, select: menuFields });
+  await bindToAdmin(item.id);
   res.status(HttpStatusCodes.CREATED).json(present(item));
 });
 
-router.put('/:id', requireAuth, async (req, res) => {
+router.put('/:id', requireAuth, requirePermission('menus:write'), async (req, res) => {
   const id = readId(req.params.id);
-  const { roleIds, ...input } = readBody(menuSchema, req.body);
+  const input = readBody(menuSchema, req.body);
+  if (input.kind === 'button') input.path = '';
   const existing = await prisma.menu.findUnique({ where: { id } });
   if (!existing) throw new RouteError(HttpStatusCodes.NOT_FOUND, '没有这项菜单');
-  if (input.kind === 'menu') {
+  if (input.kind !== 'directory') {
     const children = await prisma.menu.count({ where: { parentId: id } });
-    if (children > 0) throw new RouteError(HttpStatusCodes.BAD_REQUEST, '下面还有内容，先移走再改成菜单');
+    if (children > 0) throw new RouteError(HttpStatusCodes.BAD_REQUEST, '下面还有内容，先移走再改类型');
   }
-  await assertParent(id, input.parentId);
-  const links = await roleLinks(roleIds);
-  const [, item] = await prisma.$transaction([
-    prisma.menuRole.deleteMany({ where: { menuId: id } }),
-    prisma.menu.update({
-      where: { id },
-      data: { ...input, roles: { create: links } },
-      include: menuInclude,
-    }),
-  ]);
+  await assertParent(id, input.parentId, input.kind);
+  const item = await prisma.menu.update({ where: { id }, data: input, select: menuFields });
   res.status(HttpStatusCodes.OK).json(present(item));
 });
 
-router.delete('/:id', requireAuth, async (req, res) => {
+router.delete('/:id', requireAuth, requirePermission('menus:write'), async (req, res) => {
   const id = readId(req.params.id);
   const existing = await prisma.menu.findUnique({ where: { id } });
   if (!existing) throw new RouteError(HttpStatusCodes.NOT_FOUND, '没有这项菜单');
