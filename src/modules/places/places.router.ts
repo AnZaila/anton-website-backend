@@ -11,6 +11,7 @@ import { round6 } from '#src/lib/numbers.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { mediaUrl, sortOrder } from '#src/lib/schemas.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
+import { requirePermission } from '#src/middleware/require-permission.ts';
 
 const placeSchema = z.object({
   name: z.string().trim().min(1, { error: '写一个地名' }).max(80),
@@ -52,18 +53,18 @@ const order = [
 
 const router = Router();
 
-router.get('/', async (_req, res) => {
+router.get('/', requirePermission('places:view', 'places:write'), async (_req, res) => {
   const items = await prisma.place.findMany({ orderBy: order });
   res.status(HttpStatusCodes.OK).json({ items: items.map(present) });
 });
 
-router.post('/', requireAuth, async (req, res) => {
+router.post('/', requireAuth, requirePermission('places:write'), async (req, res) => {
   const input = readBody(placeSchema, req.body);
   const item = await prisma.place.create({ data: toData(input) });
   res.status(HttpStatusCodes.CREATED).json(present(item));
 });
 
-router.put('/:id', requireAuth, async (req, res) => {
+router.put('/:id', requireAuth, requirePermission('places:write'), async (req, res) => {
   const id = readId(req.params.id);
   const input = readBody(placeSchema, req.body);
   const existing = await prisma.place.findUnique({ where: { id } });
@@ -76,7 +77,7 @@ router.put('/:id', requireAuth, async (req, res) => {
   res.status(HttpStatusCodes.OK).json(present(item));
 });
 
-router.delete('/:id', requireAuth, async (req, res) => {
+router.delete('/:id', requireAuth, requirePermission('places:write'), async (req, res) => {
   const id = readId(req.params.id);
   const existing = await prisma.place.findUnique({ where: { id } });
   if (!existing) throw new RouteError(HttpStatusCodes.NOT_FOUND, '没有这个地方');

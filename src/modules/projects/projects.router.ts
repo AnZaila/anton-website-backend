@@ -9,6 +9,7 @@ import { prisma } from '#src/lib/prisma.ts';
 import { httpUrl, mediaUrl, sortOrder } from '#src/lib/schemas.ts';
 import { joinTags, splitTags } from '#src/lib/tags.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
+import { requirePermission } from '#src/middleware/require-permission.ts';
 
 const projectSchema = z.object({
   name: z.string().trim().min(1, { error: '写一个项目名' }).max(120),
@@ -49,7 +50,7 @@ const order = [
 
 const router = Router();
 
-router.get('/', async (req, res) => {
+router.get('/', requirePermission('projects:view', 'projects:write'), async (req, res) => {
   const { page, pageSize, skip } = readPage(req.query.page, req.query.pageSize);
   const tag = typeof req.query.tag === 'string' ? req.query.tag.trim() : '';
   const q = readQueryText(req.query.q);
@@ -94,14 +95,14 @@ router.get('/', async (req, res) => {
   });
 });
 
-router.get('/:id', async (req, res) => {
+router.get('/:id', requirePermission('projects:view', 'projects:write'), async (req, res) => {
   const id = readId(req.params.id);
   const row = await prisma.project.findUnique({ where: { id } });
   if (!row) throw new RouteError(HttpStatusCodes.NOT_FOUND, '没有这个项目');
   res.status(HttpStatusCodes.OK).json(toProject(row));
 });
 
-router.post('/', requireAuth, async (req, res) => {
+router.post('/', requireAuth, requirePermission('projects:write'), async (req, res) => {
   const input = readBody(projectSchema, req.body);
   const row = await prisma.project.create({
     data: { ...input, tags: joinTags(input.tags) },
@@ -109,7 +110,7 @@ router.post('/', requireAuth, async (req, res) => {
   res.status(HttpStatusCodes.CREATED).json(toProject(row));
 });
 
-router.put('/:id', requireAuth, async (req, res) => {
+router.put('/:id', requireAuth, requirePermission('projects:write'), async (req, res) => {
   const id = readId(req.params.id);
   const input = readBody(projectSchema, req.body);
   const existing = await prisma.project.findUnique({ where: { id } });
@@ -124,7 +125,7 @@ router.put('/:id', requireAuth, async (req, res) => {
   res.status(HttpStatusCodes.OK).json(toProject(row));
 });
 
-router.delete('/:id', requireAuth, async (req, res) => {
+router.delete('/:id', requireAuth, requirePermission('projects:write'), async (req, res) => {
   const id = readId(req.params.id);
   const existing = await prisma.project.findUnique({ where: { id } });
   if (!existing)

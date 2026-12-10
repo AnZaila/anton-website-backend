@@ -4,13 +4,14 @@ import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
 import { parseImages } from '#src/lib/images.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { splitTags } from '#src/lib/tags.ts';
+import { requirePermission } from '#src/middleware/require-permission.ts';
 import { presentAnime } from '#src/modules/anime/anime.router.ts';
 import { presentGame } from '#src/modules/games/games.router.ts';
 import { getProfile } from '#src/modules/profile/profile.service.ts';
 
 const router = Router();
 
-router.get('/', async (_req, res) => {
+router.get('/', requirePermission('home:view'), async (_req, res) => {
   const [profile, skills, projects, posts, playing, watching, place, marquees] =
     await Promise.all([
       getProfile(),

@@ -8,6 +8,7 @@ import { readBody, readId } from '#src/lib/http.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { httpUrl, mediaUrl, sortOrder } from '#src/lib/schemas.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
+import { requirePermission } from '#src/middleware/require-permission.ts';
 
 const skillSchema = z.object({
   name: z.string().trim().min(1, { error: '写一个技能名' }).max(80),
@@ -24,20 +25,20 @@ const skillSchema = z.object({
 
 const router = Router();
 
-router.get('/', async (_req, res) => {
+router.get('/', requirePermission('skills:view', 'skills:write'), async (_req, res) => {
   const items = await prisma.skill.findMany({
     orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
   });
   res.status(HttpStatusCodes.OK).json({ items });
 });
 
-router.post('/', requireAuth, async (req, res) => {
+router.post('/', requireAuth, requirePermission('skills:write'), async (req, res) => {
   const input = readBody(skillSchema, req.body);
   const skill = await prisma.skill.create({ data: input });
   res.status(HttpStatusCodes.CREATED).json(skill);
 });
 
-router.put('/:id', requireAuth, async (req, res) => {
+router.put('/:id', requireAuth, requirePermission('skills:write'), async (req, res) => {
   const id = readId(req.params.id);
   const input = readBody(skillSchema, req.body);
   const existing = await prisma.skill.findUnique({ where: { id } });
@@ -48,7 +49,7 @@ router.put('/:id', requireAuth, async (req, res) => {
   res.status(HttpStatusCodes.OK).json(skill);
 });
 
-router.delete('/:id', requireAuth, async (req, res) => {
+router.delete('/:id', requireAuth, requirePermission('skills:write'), async (req, res) => {
   const id = readId(req.params.id);
   const existing = await prisma.skill.findUnique({ where: { id } });
   if (!existing)

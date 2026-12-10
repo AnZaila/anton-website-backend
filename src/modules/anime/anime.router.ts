@@ -10,6 +10,7 @@ import { prisma } from '#src/lib/prisma.ts';
 import { httpUrl, mediaUrl, optionalScore, plainScore, sortOrder } from '#src/lib/schemas.ts';
 import { joinTags, splitTags } from '#src/lib/tags.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
+import { requirePermission } from '#src/middleware/require-permission.ts';
 
 const statuses = ['watching', 'finished', 'shelved', 'planned'] as const;
 
@@ -56,7 +57,7 @@ function toData(input: z.infer<typeof animeSchema>) {
 
 const router = Router();
 
-router.get('/', async (req, res) => {
+router.get('/', requirePermission('anime:view', 'anime:write'), async (req, res) => {
   const { page, pageSize, skip } = readPage(req.query.page, req.query.pageSize);
   const raw = typeof req.query.status === 'string' ? req.query.status : '';
   const status = statuses.find((item) => item === raw);
@@ -72,20 +73,20 @@ router.get('/', async (req, res) => {
   res.status(HttpStatusCodes.OK).json({ items: items.map(presentAnime), total, page, pageSize });
 });
 
-router.get('/:id', async (req, res) => {
+router.get('/:id', requirePermission('anime:view', 'anime:write'), async (req, res) => {
   const id = readId(req.params.id);
   const item = await prisma.anime.findUnique({ where: { id } });
   if (!item) throw new RouteError(HttpStatusCodes.NOT_FOUND, '没有这部番剧');
   res.status(HttpStatusCodes.OK).json(presentAnime(item));
 });
 
-router.post('/', requireAuth, async (req, res) => {
+router.post('/', requireAuth, requirePermission('anime:write'), async (req, res) => {
   const input = readBody(animeSchema, req.body);
   const item = await prisma.anime.create({ data: toData(input) });
   res.status(HttpStatusCodes.CREATED).json(presentAnime(item));
 });
 
-router.put('/:id', requireAuth, async (req, res) => {
+router.put('/:id', requireAuth, requirePermission('anime:write'), async (req, res) => {
   const id = readId(req.params.id);
   const input = readBody(animeSchema, req.body);
   const existing = await prisma.anime.findUnique({ where: { id } });
@@ -97,7 +98,7 @@ router.put('/:id', requireAuth, async (req, res) => {
   res.status(HttpStatusCodes.OK).json(presentAnime(item));
 });
 
-router.delete('/:id', requireAuth, async (req, res) => {
+router.delete('/:id', requireAuth, requirePermission('anime:write'), async (req, res) => {
   const id = readId(req.params.id);
   const existing = await prisma.anime.findUnique({ where: { id } });
   if (!existing)

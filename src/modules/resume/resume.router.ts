@@ -3,11 +3,11 @@ import { z } from 'zod';
 
 import { RouteError } from '#src/common/classes/route-errors.ts';
 import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
-import { defaultResume } from '#src/content/defaults.ts';
 import { originalName, publicUploadUrl, removeStored } from '#src/lib/files.ts';
 import { readBody } from '#src/lib/http.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
+import { requirePermission } from '#src/middleware/require-permission.ts';
 import { pdfUpload } from '#src/middleware/upload.ts';
 
 const resumeSchema = z.object({
@@ -17,16 +17,16 @@ const resumeSchema = z.object({
 async function getResume() {
   const found = await prisma.resume.findFirst();
   if (found) return found;
-  return prisma.resume.create({ data: defaultResume });
+  return prisma.resume.create({ data: { content: '', pdfUrl: '', pdfName: '' } });
 }
 
 const router = Router();
 
-router.get('/', async (_req, res) => {
+router.get('/', requirePermission('resume:view', 'resume:write'), async (_req, res) => {
   res.status(HttpStatusCodes.OK).json(await getResume());
 });
 
-router.put('/', requireAuth, async (req, res) => {
+router.put('/', requireAuth, requirePermission('resume:write'), async (req, res) => {
   const input = readBody(resumeSchema, req.body);
   const current = await getResume();
   const resume = await prisma.resume.update({
@@ -36,7 +36,7 @@ router.put('/', requireAuth, async (req, res) => {
   res.status(HttpStatusCodes.OK).json(resume);
 });
 
-router.post('/pdf', requireAuth, pdfUpload.single('file'), async (req, res) => {
+router.post('/pdf', requireAuth, requirePermission('resume:write'), pdfUpload.single('file'), async (req, res) => {
   if (!req.file) {
     throw new RouteError(HttpStatusCodes.BAD_REQUEST, '没有收到 PDF');
   }
@@ -52,7 +52,7 @@ router.post('/pdf', requireAuth, pdfUpload.single('file'), async (req, res) => {
   res.status(HttpStatusCodes.OK).json(resume);
 });
 
-router.delete('/pdf', requireAuth, async (_req, res) => {
+router.delete('/pdf', requireAuth, requirePermission('resume:write'), async (_req, res) => {
   const current = await getResume();
   await removeStored(current.pdfUrl);
   const resume = await prisma.resume.update({

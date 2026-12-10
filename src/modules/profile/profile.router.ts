@@ -10,6 +10,7 @@ import { readBody } from '#src/lib/http.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { httpUrl, mediaUrl } from '#src/lib/schemas.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
+import { requirePermission } from '#src/middleware/require-permission.ts';
 
 import { getProfile } from './profile.service.ts';
 
@@ -55,7 +56,7 @@ router.get('/', async (_req, res) => {
   res.status(HttpStatusCodes.OK).json(await getProfile());
 });
 
-router.put('/', requireAuth, async (req, res) => {
+router.put('/', requireAuth, requirePermission('profile:write'), async (req, res) => {
   const input = readBody(profileSchema, req.body);
   const current = await getProfile();
   if (current.avatarUrl !== input.avatarUrl) {

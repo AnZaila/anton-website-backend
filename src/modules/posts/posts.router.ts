@@ -8,8 +8,9 @@ import { readBody, readId, readPage, readQueryText } from '#src/lib/http.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { mediaUrl } from '#src/lib/schemas.ts';
 import { slugify } from '#src/lib/slug.ts';
-import { readAdminToken } from '#src/lib/token.ts';
+import { hasPermission } from '#src/lib/access.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
+import { requirePermission } from '#src/middleware/require-permission.ts';
 
 const postSchema = z.object({
   title: z.string().trim().min(1, { error: '写一个标题' }).max(160),
@@ -50,9 +51,9 @@ async function uniqueSlug(
 
 const router = Router();
 
-router.get('/', async (req, res) => {
+router.get('/', requirePermission('posts:view', 'posts:write'), async (req, res) => {
   const includeDrafts =
-    req.query.all === '1' && readAdminToken(req.header('authorization'));
+    req.query.all === '1' && (await hasPermission(req.header('authorization'), 'posts:write'));
   const { page, pageSize, skip } = readPage(req.query.page, req.query.pageSize);
   const q = readQueryText(req.query.q);
   const where = {
@@ -74,17 +75,17 @@ router.get('/', async (req, res) => {
   res.status(HttpStatusCodes.OK).json({ items, total, page, pageSize });
 });
 
-router.get('/:id', async (req, res) => {
+router.get('/:id', requirePermission('posts:view', 'posts:write'), async (req, res) => {
   const id = readId(req.params.id);
   const post = await prisma.post.findUnique({ where: { id } });
-  const authed = readAdminToken(req.header('authorization'));
-  if (!post || (!post.published && !authed)) {
+  const canWrite = await hasPermission(req.header('authorization'), 'posts:write');
+  if (!post || (!post.published && !canWrite)) {
     throw new RouteError(HttpStatusCodes.NOT_FOUND, '没有这篇帖子');
   }
   res.status(HttpStatusCodes.OK).json(post);
 });
 
-router.post('/', requireAuth, async (req, res) => {
+router.post('/', requireAuth, requirePermission('posts:write'), async (req, res) => {
   const input = readBody(postSchema, req.body);
   const slug = await uniqueSlug(input.slug || input.title);
   const post = await prisma.post.create({
@@ -101,7 +102,7 @@ router.post('/', requireAuth, async (req, res) => {
   res.status(HttpStatusCodes.CREATED).json(post);
 });
 
-router.put('/:id', requireAuth, async (req, res) => {
+router.put('/:id', requireAuth, requirePermission('posts:write'), async (req, res) => {
   const id = readId(req.params.id);
   const input = readBody(postSchema, req.body);
   const existing = await prisma.post.findUnique({ where: { id } });
@@ -128,7 +129,7 @@ router.put('/:id', requireAuth, async (req, res) => {
   res.status(HttpStatusCodes.OK).json(post);
 });
 
-router.delete('/:id', requireAuth, async (req, res) => {
+router.delete('/:id', requireAuth, requirePermission('posts:write'), async (req, res) => {
   const id = readId(req.params.id);
   const existing = await prisma.post.findUnique({ where: { id } });
   if (!existing)

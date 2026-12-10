@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { RouteError } from '#src/common/classes/route-errors.ts';
 import { Env } from '#src/common/constants/env.constants.ts';
 import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
+import { sessionOf, sessionOfRoles } from '#src/lib/access.ts';
 import { readBody } from '#src/lib/http.ts';
 import { keysMatch } from '#src/lib/key.ts';
 import { signAdminToken } from '#src/lib/token.ts';
@@ -30,7 +31,7 @@ function limited(ip: string): boolean {
 
 const router = Router();
 
-router.post('/login', (req, res) => {
+router.post('/login', async (req, res) => {
   const ip = req.ip ?? 'local';
   if (limited(ip)) {
     throw new RouteError(
@@ -43,7 +44,12 @@ router.post('/login', (req, res) => {
     throw new RouteError(HttpStatusCodes.UNAUTHORIZED, '密钥不正确');
   }
   attempts.delete(ip);
-  res.status(HttpStatusCodes.OK).json({ token: signAdminToken() });
+  const token = signAdminToken();
+  res.status(HttpStatusCodes.OK).json({ token, ...(await sessionOfRoles(['admin'])) });
+});
+
+router.get('/me', async (req, res) => {
+  res.status(HttpStatusCodes.OK).json(await sessionOf(req.header('authorization')));
 });
 
 export default router;

@@ -11,6 +11,7 @@ import { prisma } from '#src/lib/prisma.ts';
 import { httpUrl, mediaUrl, optionalScore, plainScore, sortOrder } from '#src/lib/schemas.ts';
 import { joinTags, splitTags } from '#src/lib/tags.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
+import { requirePermission } from '#src/middleware/require-permission.ts';
 
 const statuses = ['playing', 'finished', 'shelved', 'wishlist'] as const;
 
@@ -71,7 +72,7 @@ function toData(input: z.infer<typeof gameSchema>) {
 
 const router = Router();
 
-router.get('/', async (req, res) => {
+router.get('/', requirePermission('games:view', 'games:write'), async (req, res) => {
   const { page, pageSize, skip } = readPage(req.query.page, req.query.pageSize);
   const raw = typeof req.query.status === 'string' ? req.query.status : '';
   const status = statuses.find((item) => item === raw);
@@ -95,20 +96,20 @@ router.get('/', async (req, res) => {
   res.status(HttpStatusCodes.OK).json({ items: items.map(presentGame), total, page, pageSize });
 });
 
-router.get('/:id', async (req, res) => {
+router.get('/:id', requirePermission('games:view', 'games:write'), async (req, res) => {
   const id = readId(req.params.id);
   const item = await prisma.game.findUnique({ where: { id } });
   if (!item) throw new RouteError(HttpStatusCodes.NOT_FOUND, '没有这个游戏');
   res.status(HttpStatusCodes.OK).json(presentGame(item));
 });
 
-router.post('/', requireAuth, async (req, res) => {
+router.post('/', requireAuth, requirePermission('games:write'), async (req, res) => {
   const input = readBody(gameSchema, req.body);
   const item = await prisma.game.create({ data: toData(input) });
   res.status(HttpStatusCodes.CREATED).json(presentGame(item));
 });
 
-router.put('/:id', requireAuth, async (req, res) => {
+router.put('/:id', requireAuth, requirePermission('games:write'), async (req, res) => {
   const id = readId(req.params.id);
   const input = readBody(gameSchema, req.body);
   const existing = await prisma.game.findUnique({ where: { id } });
@@ -122,7 +123,7 @@ router.put('/:id', requireAuth, async (req, res) => {
   res.status(HttpStatusCodes.OK).json(presentGame(item));
 });
 
-router.delete('/:id', requireAuth, async (req, res) => {
+router.delete('/:id', requireAuth, requirePermission('games:write'), async (req, res) => {
   const id = readId(req.params.id);
   const existing = await prisma.game.findUnique({ where: { id } });
   if (!existing) throw new RouteError(HttpStatusCodes.NOT_FOUND, '没有这个游戏');
