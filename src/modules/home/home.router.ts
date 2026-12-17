@@ -30,6 +30,7 @@ router.get('/', requirePermission('home:view'), async (_req, res) => {
           slug: true,
           summary: true,
           coverUrl: true,
+          category: true,
           published: true,
           publishedAt: true,
           createdAt: true,

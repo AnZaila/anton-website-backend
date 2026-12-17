@@ -37,6 +37,7 @@ model Post {
   summary     String   @db.VarChar(400)
   content     String   @db.LongText
   coverUrl    String   @default("") @db.VarChar(300)
+  category    String   @default("") @db.VarChar(40)
   published   Boolean  @default(false)
   publishedAt DateTime @default(now())
   createdAt   DateTime @default(now())

@@ -18,6 +18,7 @@ const postSchema = z.object({
   summary: z.string().trim().min(1, { error: '写一句摘要' }).max(400),
   content: z.string().trim().min(1, { error: '写正文' }).max(100_000),
   coverUrl: mediaUrl,
+  category: z.string().trim().min(1, { error: '写一个分类' }).max(40),
   published: z.boolean({ error: '需要说明是否公开' }),
 });
 
@@ -27,6 +28,7 @@ const listSelect = {
   slug: true,
   summary: true,
   coverUrl: true,
+  category: true,
   published: true,
   publishedAt: true,
   createdAt: true,
@@ -51,15 +53,38 @@ async function uniqueSlug(
 
 const router = Router();
 
+router.get('/categories', requirePermission('posts:view', 'posts:write'), async (req, res) => {
+  const includeDrafts =
+    req.query.all === '1' && (await hasPermission(req.header('authorization'), 'posts:write'));
+  const rows = await prisma.post.findMany({
+    where: {
+      ...(includeDrafts ? {} : { published: true }),
+      category: { not: '' },
+    },
+    distinct: ['category'],
+    select: { category: true },
+    orderBy: { category: 'asc' },
+  });
+  res.status(HttpStatusCodes.OK).json(rows.map((row) => row.category));
+});
+
 router.get('/', requirePermission('posts:view', 'posts:write'), async (req, res) => {
   const includeDrafts =
     req.query.all === '1' && (await hasPermission(req.header('authorization'), 'posts:write'));
   const { page, pageSize, skip } = readPage(req.query.page, req.query.pageSize);
   const q = readQueryText(req.query.q);
+  const category = readQueryText(req.query.category);
   const where = {
     ...(includeDrafts ? {} : { published: true }),
+    ...(category ? { category } : {}),
     ...(q
-      ? { OR: [{ title: { contains: q } }, { summary: { contains: q } }] }
+      ? {
+          OR: [
+            { title: { contains: q } },
+            { summary: { contains: q } },
+            { category: { contains: q } },
+          ],
+        }
       : {}),
   };
   const [items, total] = await Promise.all([
@@ -95,6 +120,7 @@ router.post('/', requireAuth, requirePermission('posts:write'), async (req, res)
       summary: input.summary,
       content: input.content,
       coverUrl: input.coverUrl,
+      category: input.category,
       published: input.published,
       publishedAt: new Date(),
     },
@@ -119,6 +145,7 @@ router.put('/:id', requireAuth, requirePermission('posts:write'), async (req, re
       summary: input.summary,
       content: input.content,
       coverUrl: input.coverUrl,
+      category: input.category,
       published: input.published,
       publishedAt:
         input.published && !existing.published
