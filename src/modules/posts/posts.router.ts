@@ -8,6 +8,7 @@ import { readBody, readId, readPage, readQueryText } from '#src/lib/http.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { mediaUrl } from '#src/lib/schemas.ts';
 import { slugify } from '#src/lib/slug.ts';
+import { joinTags, splitTags } from '#src/lib/tags.ts';
 import { hasPermission } from '#src/lib/access.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
 import { requirePermission } from '#src/middleware/require-permission.ts';
@@ -18,8 +19,7 @@ const postSchema = z.object({
   summary: z.string().trim().min(1, { error: '写一句摘要' }).max(400),
   content: z.string().trim().min(1, { error: '写正文' }).max(100_000),
   coverUrl: mediaUrl,
-  category: z.string().trim().min(1, { error: '写一个分类' }).max(40),
-  kind: z.enum(['life', 'work'], { error: '选生活或工作' }),
+  tags: z.array(z.string().trim().min(1).max(24)).max(12),
   published: z.boolean({ error: '需要说明是否公开' }),
 });
 
@@ -29,17 +29,26 @@ const listSelect = {
   slug: true,
   summary: true,
   coverUrl: true,
-  category: true,
-  kind: true,
+  tags: true,
   published: true,
   publishedAt: true,
   createdAt: true,
   updatedAt: true,
 } as const;
 
-function readKind(value: unknown) {
-  const kind = readQueryText(value);
-  return kind === 'life' || kind === 'work' ? kind : '';
+function toPost<T extends { tags: string }>(row: T) {
+  return { ...row, tags: splitTags(row.tags) };
+}
+
+function tagFilter(tag: string) {
+  return {
+    OR: [
+      { tags: tag },
+      { tags: { startsWith: `${tag}, ` } },
+      { tags: { endsWith: `, ${tag}` } },
+      { tags: { contains: `, ${tag}, ` } },
+    ],
+  };
 }
 
 async function uniqueSlug(
@@ -60,43 +69,29 @@ async function uniqueSlug(
 
 const router = Router();
 
-router.get('/categories', requirePermission('posts:view', 'posts:write'), async (req, res) => {
-  const includeDrafts =
-    req.query.all === '1' && (await hasPermission(req.header('authorization'), 'posts:write'));
-  const rows = await prisma.post.findMany({
-    where: {
-      ...(includeDrafts ? {} : { published: true }),
-      category: { not: '' },
-    },
-    distinct: ['category'],
-    select: { category: true },
-    orderBy: { category: 'asc' },
-  });
-  res.status(HttpStatusCodes.OK).json(rows.map((row) => row.category));
-});
-
 router.get('/', requirePermission('posts:view', 'posts:write'), async (req, res) => {
   const includeDrafts =
     req.query.all === '1' && (await hasPermission(req.header('authorization'), 'posts:write'));
   const { page, pageSize, skip } = readPage(req.query.page, req.query.pageSize);
   const q = readQueryText(req.query.q);
-  const kind = readKind(req.query.kind);
-  const category = readQueryText(req.query.category);
-  const where = {
-    ...(includeDrafts ? {} : { published: true }),
-    ...(kind ? { kind } : {}),
-    ...(category ? { category } : {}),
+  const tag = readQueryText(req.query.tag);
+  const filters = [
+    ...(includeDrafts ? [] : [{ published: true }]),
+    ...(tag ? [tagFilter(tag)] : []),
     ...(q
-      ? {
-          OR: [
-            { title: { contains: q } },
-            { summary: { contains: q } },
-            { category: { contains: q } },
-          ],
-        }
-      : {}),
-  };
-  const [items, total] = await Promise.all([
+      ? [
+          {
+            OR: [
+              { title: { contains: q } },
+              { summary: { contains: q } },
+              { tags: { contains: q } },
+            ],
+          },
+        ]
+      : []),
+  ];
+  const where = filters.length > 0 ? { AND: filters } : {};
+  const [items, total, tagRows] = await Promise.all([
     prisma.post.findMany({
       where,
       orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
@@ -105,8 +100,19 @@ router.get('/', requirePermission('posts:view', 'posts:write'), async (req, res)
       select: listSelect,
     }),
     prisma.post.count({ where }),
+    prisma.post.findMany({
+      where: includeDrafts ? {} : { published: true },
+      select: { tags: true },
+    }),
   ]);
-  res.status(HttpStatusCodes.OK).json({ items, total, page, pageSize });
+  const tags = [...new Set(tagRows.flatMap((row) => splitTags(row.tags)))];
+  res.status(HttpStatusCodes.OK).json({
+    items: items.map(toPost),
+    total,
+    page,
+    pageSize,
+    tags,
+  });
 });
 
 router.get('/:id', requirePermission('posts:view', 'posts:write'), async (req, res) => {
@@ -116,7 +122,7 @@ router.get('/:id', requirePermission('posts:view', 'posts:write'), async (req, r
   if (!post || (!post.published && !canWrite)) {
     throw new RouteError(HttpStatusCodes.NOT_FOUND, '没有这篇帖子');
   }
-  res.status(HttpStatusCodes.OK).json(post);
+  res.status(HttpStatusCodes.OK).json(toPost(post));
 });
 
 router.post('/', requireAuth, requirePermission('posts:write'), async (req, res) => {
@@ -129,13 +135,12 @@ router.post('/', requireAuth, requirePermission('posts:write'), async (req, res)
       summary: input.summary,
       content: input.content,
       coverUrl: input.coverUrl,
-      category: input.category,
-      kind: input.kind,
+      tags: joinTags(input.tags),
       published: input.published,
       publishedAt: new Date(),
     },
   });
-  res.status(HttpStatusCodes.CREATED).json(post);
+  res.status(HttpStatusCodes.CREATED).json(toPost(post));
 });
 
 router.put('/:id', requireAuth, requirePermission('posts:write'), async (req, res) => {
@@ -155,8 +160,7 @@ router.put('/:id', requireAuth, requirePermission('posts:write'), async (req, re
       summary: input.summary,
       content: input.content,
       coverUrl: input.coverUrl,
-      category: input.category,
-      kind: input.kind,
+      tags: joinTags(input.tags),
       published: input.published,
       publishedAt:
         input.published && !existing.published
@@ -164,7 +168,7 @@ router.put('/:id', requireAuth, requirePermission('posts:write'), async (req, re
           : existing.publishedAt,
     },
   });
-  res.status(HttpStatusCodes.OK).json(post);
+  res.status(HttpStatusCodes.OK).json(toPost(post));
 });
 
 router.delete('/:id', requireAuth, requirePermission('posts:write'), async (req, res) => {
