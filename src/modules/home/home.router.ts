@@ -31,6 +31,7 @@ router.get('/', requirePermission('home:view'), async (_req, res) => {
           summary: true,
           coverUrl: true,
           category: true,
+          kind: true,
           published: true,
           publishedAt: true,
           createdAt: true,

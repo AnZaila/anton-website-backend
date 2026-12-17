@@ -19,6 +19,7 @@ const postSchema = z.object({
   content: z.string().trim().min(1, { error: '写正文' }).max(100_000),
   coverUrl: mediaUrl,
   category: z.string().trim().min(1, { error: '写一个分类' }).max(40),
+  kind: z.enum(['life', 'work'], { error: '选生活或工作' }),
   published: z.boolean({ error: '需要说明是否公开' }),
 });
 
@@ -29,11 +30,17 @@ const listSelect = {
   summary: true,
   coverUrl: true,
   category: true,
+  kind: true,
   published: true,
   publishedAt: true,
   createdAt: true,
   updatedAt: true,
 } as const;
+
+function readKind(value: unknown) {
+  const kind = readQueryText(value);
+  return kind === 'life' || kind === 'work' ? kind : '';
+}
 
 async function uniqueSlug(
   preferred: string,
@@ -73,9 +80,11 @@ router.get('/', requirePermission('posts:view', 'posts:write'), async (req, res)
     req.query.all === '1' && (await hasPermission(req.header('authorization'), 'posts:write'));
   const { page, pageSize, skip } = readPage(req.query.page, req.query.pageSize);
   const q = readQueryText(req.query.q);
+  const kind = readKind(req.query.kind);
   const category = readQueryText(req.query.category);
   const where = {
     ...(includeDrafts ? {} : { published: true }),
+    ...(kind ? { kind } : {}),
     ...(category ? { category } : {}),
     ...(q
       ? {
@@ -121,6 +130,7 @@ router.post('/', requireAuth, requirePermission('posts:write'), async (req, res)
       content: input.content,
       coverUrl: input.coverUrl,
       category: input.category,
+      kind: input.kind,
       published: input.published,
       publishedAt: new Date(),
     },
@@ -146,6 +156,7 @@ router.put('/:id', requireAuth, requirePermission('posts:write'), async (req, re
       content: input.content,
       coverUrl: input.coverUrl,
       category: input.category,
+      kind: input.kind,
       published: input.published,
       publishedAt:
         input.published && !existing.published

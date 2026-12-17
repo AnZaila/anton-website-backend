@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE `Post`
+  ADD COLUMN `kind` VARCHAR(20) NOT NULL DEFAULT '';
