@@ -12,7 +12,8 @@
     "typecheck": "tsc -b --noEmit",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:seed": "node --env-file=config/.env.development prisma/seed.ts"
+    "db:seed": "node --env-file=config/.env.development prisma/seed.ts",
+    "pinyin:prewarm": "node --env-file-if-exists=config/.env.production scripts/prewarm-pinyin-audio.ts"
   },
   "imports": {
     "#src/*": "./src/*"
@@ -32,6 +33,7 @@
     "jet-logger": "3.0.0",
     "jsonwebtoken": "^9.0.3",
     "morgan": "^1.12.1",
+    "msedge-tts": "^2.1.1",
     "multer": "^2.5.0",
     "uuid": "^14.0.3",
     "ws": "^8.23.4",

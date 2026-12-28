@@ -1,9 +1,16 @@
 import { Router } from 'express';
 import { z } from 'zod';
 
+import { RouteError } from '#src/common/classes/route-errors.ts';
 import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
 import type { PublicUser } from '#src/lib/access.ts';
 import { readBody } from '#src/lib/http.ts';
+import {
+  countCachedAudioFiles,
+  getOrCreatePinyinAudio,
+  PINYIN_VOICES,
+  type PinyinVoiceId,
+} from '#src/lib/pinyin-tts.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
 
@@ -160,6 +167,68 @@ function toDbFields(data: ProgressData) {
 }
 
 const router = Router();
+
+const ttsWindow = new Map<string, { count: number; reset: number }>();
+const TTS_WINDOW_MS = 5 * 60 * 1000;
+const TTS_MAX_MISSES = 120;
+
+function ttsRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const slot = ttsWindow.get(ip);
+  if (!slot || slot.reset < now) {
+    ttsWindow.set(ip, { count: 1, reset: now + TTS_WINDOW_MS });
+    return false;
+  }
+  slot.count += 1;
+  return slot.count > TTS_MAX_MISSES;
+}
+
+router.get('/tts/voices', async (_req, res) => {
+  res.status(HttpStatusCodes.OK).json({
+    voices: Object.values(PINYIN_VOICES).map(({ id, labelZh, labelEn }) => ({
+      id,
+      labelZh,
+      labelEn,
+    })),
+    cachedCount: await countCachedAudioFiles(),
+  });
+});
+
+router.get('/tts', async (req, res) => {
+  const rawText = typeof req.query.text === 'string' ? req.query.text.trim() : '';
+  const rawVoice = typeof req.query.voice === 'string' ? req.query.voice.trim() : 'xiaoxiao';
+  const slow = req.query.slow === '1' || req.query.slow === 'true';
+
+  if (!rawText || rawText.length > 40) {
+    throw new RouteError(HttpStatusCodes.BAD_REQUEST, '发音文本长度需在 1 到 40 字之间');
+  }
+  if (!/^[\u4e00-\u9fff\u3000-\u303fa-zA-Z0-9\s，。！？、·.,!?'-]+$/.test(rawText)) {
+    throw new RouteError(HttpStatusCodes.BAD_REQUEST, '发音文本包含不支持的字符');
+  }
+  const voice: PinyinVoiceId = rawVoice === 'yunxi' ? 'yunxi' : 'xiaoxiao';
+
+  const ip = req.ip ?? 'local';
+  const result = await getOrCreatePinyinAudio({ text: rawText, voice, slow }).catch((err) => {
+    if (ttsRateLimited(ip)) {
+      throw new RouteError(HttpStatusCodes.TOO_MANY_REQUESTS, '语音生成过于频繁，请稍后再试');
+    }
+    throw new RouteError(
+      HttpStatusCodes.BAD_GATEWAY,
+      err instanceof Error ? err.message : '语音合成服务暂不可用',
+    );
+  });
+
+  if (!result.cached && ttsRateLimited(ip)) {
+    throw new RouteError(HttpStatusCodes.TOO_MANY_REQUESTS, '语音生成过于频繁，请稍后再试');
+  }
+
+  res.setHeader('Content-Type', 'audio/mpeg');
+  res.setHeader('Content-Length', String(result.buffer.length));
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.setHeader('X-Audio-Cache', result.cached ? 'HIT' : 'MISS');
+  res.status(HttpStatusCodes.OK).send(result.buffer);
+});
 
 router.get('/progress', requireAuth, async (_req, res) => {
   const caller = res.locals.user as PublicUser;
