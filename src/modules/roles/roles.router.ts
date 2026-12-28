@@ -17,7 +17,7 @@ const menusSchema = z.object({
 });
 
 function builtin(code: string) {
-  return code === 'guest' || code === 'admin';
+  return code === 'guest' || code === 'user' || code === 'admin';
 }
 
 function present(role: {

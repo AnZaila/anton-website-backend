@@ -1,10 +1,38 @@
 import { RouteError } from '#src/common/classes/route-errors.ts';
 import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
 import { prisma } from '#src/lib/prisma.ts';
-import { callerRoleCodes } from '#src/lib/token.ts';
+import { isRegistrationEnabled } from '#src/lib/settings.ts';
+import { readAuthToken } from '#src/lib/token.ts';
 
-export async function permissionsOf(header: string | undefined) {
-  return permissionsOfRoles(callerRoleCodes(header));
+export type PublicUser = {
+  id: string;
+  username: string;
+  displayName: string;
+  email: string;
+  roleCode: string;
+};
+
+export async function resolveCaller(header: string | undefined): Promise<{
+  user: PublicUser | null;
+  roles: string[];
+}> {
+  const payload = readAuthToken(header);
+  if (!payload) return { user: null, roles: ['guest'] };
+  const row = await prisma.user.findUnique({
+    where: { id: payload.userId },
+    select: { id: true, username: true, displayName: true, email: true, roleCode: true, active: true },
+  });
+  if (!row || !row.active) return { user: null, roles: ['guest'] };
+  return {
+    user: {
+      id: row.id,
+      username: row.username,
+      displayName: row.displayName || row.username,
+      email: row.email ?? '',
+      roleCode: row.roleCode,
+    },
+    roles: [row.roleCode],
+  };
 }
 
 export async function permissionsOfRoles(roles: string[]) {
@@ -18,15 +46,27 @@ export async function permissionsOfRoles(roles: string[]) {
   return [...new Set(items.map((item) => item.permissionCode))];
 }
 
-export async function sessionOfRoles(roles: string[]) {
+export async function permissionsOf(header: string | undefined) {
+  const { roles } = await resolveCaller(header);
+  return permissionsOfRoles(roles);
+}
+
+export async function sessionOfRoles(roles: string[], user: PublicUser | null = null) {
+  const [permissions, registrationEnabled] = await Promise.all([
+    permissionsOfRoles(roles),
+    isRegistrationEnabled(),
+  ]);
   return {
+    user,
     roles,
-    permissions: await permissionsOfRoles(roles),
+    permissions,
+    registrationEnabled,
   };
 }
 
 export async function sessionOf(header: string | undefined) {
-  return sessionOfRoles(callerRoleCodes(header));
+  const { user, roles } = await resolveCaller(header);
+  return sessionOfRoles(roles, user);
 }
 
 export async function hasPermission(header: string | undefined, ...codes: string[]) {

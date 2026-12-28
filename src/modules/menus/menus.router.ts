@@ -3,11 +3,10 @@ import { z } from 'zod';
 
 import { RouteError } from '#src/common/classes/route-errors.ts';
 import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
-import { assertPermission } from '#src/lib/access.ts';
+import { assertPermission, hasPermission, resolveCaller } from '#src/lib/access.ts';
 import { readBody, readId } from '#src/lib/http.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { sortOrder } from '#src/lib/schemas.ts';
-import { callerRoleCodes, readAdminToken } from '#src/lib/token.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
 import { requirePermission } from '#src/middleware/require-permission.ts';
 
@@ -130,15 +129,17 @@ const router = Router();
 
 router.get('/', async (req, res) => {
   const header = req.header('authorization');
-  const all = req.query.all === '1' && readAdminToken(header);
-  if (all) await assertPermission(header, 'menus:view', 'menus:write', 'roles:view', 'roles:write');
+  const wantAll = req.query.all === '1';
+  const all = wantAll && (await hasPermission(header, 'menus:view', 'menus:write', 'roles:view', 'roles:write'));
+  if (wantAll && !all) await assertPermission(header, 'menus:view', 'menus:write', 'roles:view', 'roles:write');
+  const { roles } = await resolveCaller(header);
   const items = await prisma.menu.findMany({
     where: all
       ? {}
       : {
           visible: true,
           kind: { not: 'button' },
-          roles: { some: { role: { code: { in: callerRoleCodes(header) } } } },
+          roles: { some: { role: { code: { in: roles } } } },
         },
     select: menuFields,
     orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],

@@ -2,16 +2,29 @@ import type { NextFunction, Request, Response } from 'express';
 
 import { RouteError } from '#src/common/classes/route-errors.ts';
 import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
-import { readAdminToken } from '#src/lib/token.ts';
+import { resolveCaller } from '#src/lib/access.ts';
 
-export function requireAuth(
+export async function requireAuth(
   req: Request,
   _res: Response,
   next: NextFunction,
-): void {
-  if (!readAdminToken(req.header('authorization'))) {
-    next(new RouteError(HttpStatusCodes.UNAUTHORIZED, '请先输入管理密钥'));
-    return;
+): Promise<void> {
+  try {
+    const { user } = await resolveCaller(req.header('authorization'));
+    if (!user) {
+      next(new RouteError(HttpStatusCodes.UNAUTHORIZED, '请先登录'));
+      return;
+    }
+    resLocalsUser(_res, user);
+    next();
+  } catch (err) {
+    next(err);
   }
-  next();
+}
+
+function resLocalsUser(
+  res: Response,
+  user: { id: string; username: string; displayName: string; email: string; roleCode: string },
+) {
+  res.locals.user = user;
 }
