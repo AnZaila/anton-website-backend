@@ -3,17 +3,18 @@ import type http from 'node:http';
 import logger from 'jet-logger';
 import { type RawData, WebSocket, WebSocketServer } from 'ws';
 
-type GameKind = 'gomoku' | 'dawn-bay';
+type GameKind = 'gomoku' | 'dawn-bay' | 'draw-guess';
 
 const GAME_LIMITS: Record<GameKind, number> = {
   gomoku: 2,
   'dawn-bay': 4,
+  'draw-guess': 8,
 };
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const MAX_ROOMS = 500;
 const HEARTBEAT_MS = 25_000;
-const MAX_MSGS_PER_SEC = 45;
+const MAX_MSGS_PER_SEC = 80;
 
 export interface RoomPlayerSnapshot {
   id: string;
@@ -61,7 +62,7 @@ function sanitizeCode(raw: unknown): string {
 }
 
 function isGameKind(raw: unknown): raw is GameKind {
-  return raw === 'gomoku' || raw === 'dawn-bay';
+  return raw === 'gomoku' || raw === 'dawn-bay' || raw === 'draw-guess';
 }
 
 function generateRoomCode(rooms: Map<string, ArcadeRoom>): string {
