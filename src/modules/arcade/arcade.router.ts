@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { RouteError } from '#src/common/classes/route-errors.ts';
 import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
-import { hasPermission, resolveCaller, type PublicUser } from '#src/lib/access.ts';
+import { hasPermission, type PublicUser } from '#src/lib/access.ts';
 import { readBody, readId, readPage, readQueryText } from '#src/lib/http.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
@@ -156,19 +156,33 @@ function mergeRecords(prev: Partial<RecordsBlob>, incoming: RecordsBlob): Record
   };
 }
 
+function isParticipant(
+  row: { hostUserId: string | null; playersJson: string },
+  user: PublicUser,
+): boolean {
+  if (row.hostUserId === user.id) return true;
+  const players = safeJsonParse<{ username?: string }[]>(row.playersJson, []);
+  return players.some(
+    (p) => typeof p.username === 'string' && p.username.toLowerCase() === user.username.toLowerCase(),
+  );
+}
+
 const router = Router();
 
-// List persisted online match records
-router.get('/matches', async (req, res) => {
+// List persisted online match records (requires auth: own matches only, or all for admins with ?scope=all)
+router.get('/matches', requireAuth, async (req, res) => {
+  const caller = res.locals.user as PublicUser;
   const { page, pageSize, skip } = readPage(req.query.page, req.query.pageSize);
   const game = typeof req.query.game === 'string' ? req.query.game : 'all';
-  const mine = req.query.mine === '1';
+  const scope = typeof req.query.scope === 'string' ? req.query.scope : 'mine';
   const q = readQueryText(req.query.q);
   const header = req.header('authorization');
-  const [{ user }, canManage] = await Promise.all([
-    resolveCaller(header),
+  const [canViewAll, canManage] = await Promise.all([
+    hasPermission(header, 'arcade:view', 'arcade:write'),
     hasPermission(header, 'arcade:write'),
   ]);
+  const isAdmin = caller.roleCode === 'admin';
+  const viewingAll = scope === 'all' && (isAdmin || canViewAll);
 
   const filters: Record<string, unknown>[] = [];
   if (game === 'draw-guess' || game === 'gomoku' || game === 'dawn-bay') {
@@ -185,15 +199,11 @@ router.get('/matches', async (req, res) => {
       ],
     });
   }
-  if (mine) {
-    if (!user) {
-      res.status(HttpStatusCodes.OK).json({ items: [], total: 0, page, pageSize });
-      return;
-    }
+  if (!viewingAll) {
     filters.push({
       OR: [
-        { hostUserId: user.id },
-        { playersJson: { contains: `"username":"${user.username}"` } },
+        { hostUserId: caller.id },
+        { playersJson: { contains: `"username":"${caller.username}"` } },
       ],
     });
   }
@@ -225,7 +235,7 @@ router.get('/matches', async (req, res) => {
         result,
         startedAt: row.startedAt.toISOString(),
         endedAt: row.endedAt.toISOString(),
-        canDelete: Boolean(user && (user.roleCode === 'admin' || canManage || row.hostUserId === user.id)),
+        canDelete: isAdmin || canManage || row.hostUserId === caller.id,
       };
     }),
     total,
@@ -234,17 +244,22 @@ router.get('/matches', async (req, res) => {
   });
 });
 
-// Get full online match record including chat logs & round/move details
-router.get('/matches/:id', async (req, res) => {
+// Get full online match record including chat logs (strictly participant or admin/arcade:view)
+router.get('/matches/:id', requireAuth, async (req, res) => {
+  const caller = res.locals.user as PublicUser;
   const id = readId(req.params.id);
   const header = req.header('authorization');
-  const [{ user }, canManage] = await Promise.all([
-    resolveCaller(header),
+  const [canViewAll, canManage] = await Promise.all([
+    hasPermission(header, 'arcade:view', 'arcade:write'),
     hasPermission(header, 'arcade:write'),
   ]);
+  const isAdmin = caller.roleCode === 'admin';
   const row = await prisma.arcadeMatch.findUnique({ where: { id } });
   if (!row) {
     throw new RouteError(HttpStatusCodes.NOT_FOUND, '对局记录不存在');
+  }
+  if (!isAdmin && !canViewAll && !isParticipant(row, caller)) {
+    throw new RouteError(HttpStatusCodes.FORBIDDEN, '没有权限');
   }
   res.status(HttpStatusCodes.OK).json({
     id: row.id,
@@ -257,18 +272,18 @@ router.get('/matches/:id', async (req, res) => {
     result: safeJsonParse<Record<string, unknown>>(row.resultJson, {}),
     startedAt: row.startedAt.toISOString(),
     endedAt: row.endedAt.toISOString(),
-    canDelete: Boolean(user && (user.roleCode === 'admin' || canManage || row.hostUserId === user.id)),
+    canDelete: isAdmin || canManage || row.hostUserId === caller.id,
   });
 });
 
-// Save a finished online match (host submits once on match completion)
-router.post('/matches', async (req, res) => {
+// Save a finished online match (authenticated users only; guests keep matches in browser localStorage)
+router.post('/matches', requireAuth, async (req, res) => {
+  const caller = res.locals.user as PublicUser;
   const ip = req.ip ?? 'local';
   if (rateLimited(ip)) {
     throw new RouteError(HttpStatusCodes.TOO_MANY_REQUESTS, '操作太频繁，请稍后再试');
   }
   const input = readBody(createMatchSchema, req.body);
-  const { user } = await resolveCaller(req.header('authorization'));
 
   const resultJson = JSON.stringify(input.result);
   if (resultJson.length > 100_000) {
@@ -279,7 +294,7 @@ router.post('/matches', async (req, res) => {
     data: {
       game: input.game,
       roomCode: input.roomCode,
-      hostUserId: user?.id ?? null,
+      hostUserId: caller.id,
       winnerName: input.winnerName,
       summary: input.summary,
       playersJson: JSON.stringify(input.players),
