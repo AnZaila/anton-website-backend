@@ -31,17 +31,19 @@ model Skill {
 }
 
 model Post {
-  id          String   @id @default(uuid()) @db.Char(36)
-  title       String   @db.VarChar(160)
-  slug        String   @unique @db.VarChar(180)
-  summary     String   @db.VarChar(400)
-  content     String   @db.LongText
-  coverUrl    String   @default("") @db.VarChar(300)
-  tags        String   @default("") @db.VarChar(300)
-  published   Boolean  @default(false)
-  publishedAt DateTime @default(now())
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id          String     @id @default(uuid()) @db.Char(36)
+  title       String     @db.VarChar(160)
+  slug        String     @unique @db.VarChar(180)
+  summary     String     @db.VarChar(400)
+  content     String     @db.LongText
+  coverUrl    String     @default("") @db.VarChar(300)
+  tags        String     @default("") @db.VarChar(300)
+  published   Boolean    @default(false)
+  publishedAt DateTime   @default(now())
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  likes       PostLike[]
+  comments    Comment[]
 
   @@index([published, publishedAt])
 }
@@ -161,18 +163,70 @@ model Resume {
 }
 
 model User {
-  id             String          @id @default(uuid()) @db.Char(36)
-  username       String          @unique @db.VarChar(40)
-  displayName    String          @default("") @db.VarChar(60)
-  email          String?         @unique @db.VarChar(160)
-  passwordHash   String          @db.VarChar(255)
-  roleCode       String          @default("user") @db.VarChar(40)
-  active         Boolean         @default(true)
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  pinyinProgress PinyinProgress?
+  id              String          @id @default(uuid()) @db.Char(36)
+  username        String          @unique @db.VarChar(40)
+  displayName     String          @default("") @db.VarChar(60)
+  email           String?         @unique @db.VarChar(160)
+  bio             String          @default("") @db.VarChar(240)
+  avatarConfig    String          @default("") @db.VarChar(2000)
+  passwordHash    String          @db.VarChar(255)
+  roleCode        String          @default("user") @db.VarChar(40)
+  active          Boolean         @default(true)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  pinyinProgress  PinyinProgress?
+  postLikes       PostLike[]
+  comments        Comment[]       @relation("CommentAuthor")
+  repliedComments Comment[]       @relation("CommentReplyTarget")
+  commentLikes    CommentLike[]
 
   @@index([roleCode])
+}
+
+model PostLike {
+  postId    String   @db.Char(36)
+  userId    String   @db.Char(36)
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@index([userId])
+}
+
+model Comment {
+  id            String        @id @default(uuid()) @db.Char(36)
+  postId        String        @db.Char(36)
+  userId        String        @db.Char(36)
+  parentId      String?       @db.Char(36)
+  replyToUserId String?       @db.Char(36)
+  content       String        @db.Text
+  deletedAt     DateTime?
+  deletedBy     String?       @db.Char(36)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  post          Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user          User          @relation("CommentAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  parent        Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: SetNull)
+  replies       Comment[]     @relation("CommentReplies")
+  replyToUser   User?         @relation("CommentReplyTarget", fields: [replyToUserId], references: [id], onDelete: SetNull)
+  likes         CommentLike[]
+
+  @@index([postId, createdAt])
+  @@index([parentId])
+  @@index([userId])
+  @@index([deletedAt])
+}
+
+model CommentLike {
+  commentId String   @db.Char(36)
+  userId    String   @db.Char(36)
+  createdAt DateTime @default(now())
+  comment   Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId])
+  @@index([userId])
 }
 
 model SiteSetting {

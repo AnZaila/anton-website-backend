@@ -38,6 +38,7 @@ const permissionByPath: Record<string, string> = {
   '/manage/profile': 'profile:view',
   '/manage/skills': 'skills:view',
   '/manage/posts': 'posts:view',
+  '/manage/comments': 'comments:view',
   '/manage/projects': 'projects:view',
   '/manage/games': 'games:view',
   '/manage/anime': 'anime:view',
@@ -139,7 +140,8 @@ if (manageDir) {
         { label: '资料', path: '/manage/profile', icon: 'person', kind: 'menu', permissionCode: 'profile:view', sortOrder: 3, visible: true, parentId: manageDir.id },
         { label: '技能', path: '/manage/skills', icon: 'code', kind: 'menu', permissionCode: 'skills:view', sortOrder: 4, visible: true, parentId: manageDir.id },
         { label: '帖子', path: '/manage/posts', icon: 'article', kind: 'menu', permissionCode: 'posts:view', sortOrder: 5, visible: true, parentId: manageDir.id },
-        { label: '项目', path: '/manage/projects', icon: 'work', kind: 'menu', permissionCode: 'projects:view', sortOrder: 6, visible: true, parentId: manageDir.id },
+        { label: '评论', path: '/manage/comments', icon: 'forum', kind: 'menu', permissionCode: 'comments:view', sortOrder: 6, visible: true, parentId: manageDir.id },
+        { label: '项目', path: '/manage/projects', icon: 'work', kind: 'menu', permissionCode: 'projects:view', sortOrder: 7, visible: true, parentId: manageDir.id },
         { label: '游戏', path: '/manage/games', icon: 'sports_esports', kind: 'menu', permissionCode: 'games:view', sortOrder: 7, visible: true, parentId: manageDir.id },
         { label: '番剧', path: '/manage/anime', icon: 'movie', kind: 'menu', permissionCode: 'anime:view', sortOrder: 8, visible: true, parentId: manageDir.id },
         { label: '简历', path: '/manage/resume', icon: 'description', kind: 'menu', permissionCode: 'resume:view', sortOrder: 9, visible: true, parentId: manageDir.id },
@@ -158,6 +160,21 @@ if (manageDir) {
           kind: 'menu',
           permissionCode: 'users:view',
           sortOrder: 2,
+          visible: true,
+          parentId: manageDir.id,
+        },
+      });
+    }
+    const commentsMenu = await prisma.menu.findFirst({ where: { path: '/manage/comments' } });
+    if (!commentsMenu) {
+      await prisma.menu.create({
+        data: {
+          label: '评论',
+          path: '/manage/comments',
+          icon: 'forum',
+          kind: 'menu',
+          permissionCode: 'comments:view',
+          sortOrder: 6,
           visible: true,
           parentId: manageDir.id,
         },
