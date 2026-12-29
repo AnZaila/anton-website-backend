@@ -1,0 +1,347 @@
+import { Router } from 'express';
+import { z } from 'zod';
+
+import { RouteError } from '#src/common/classes/route-errors.ts';
+import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
+import { resolveCaller, type PublicUser } from '#src/lib/access.ts';
+import { readBody, readId, readPage } from '#src/lib/http.ts';
+import { prisma } from '#src/lib/prisma.ts';
+import { requireAuth } from '#src/middleware/require-auth.ts';
+
+const matchPlayerSchema = z.object({
+  id: z.string().trim().max(40).default(''),
+  name: z.string().trim().min(1).max(40),
+  username: z.string().trim().max(40).optional(),
+  avatarConfig: z.string().max(2000).optional(),
+  score: z.number().int().min(0).max(1_000_000).optional(),
+  rank: z.number().int().min(1).max(16).optional(),
+  slot: z.number().int().min(0).max(16).optional(),
+  stone: z.union([z.literal(1), z.literal(2)]).optional(),
+  isWinner: z.boolean().optional(),
+});
+
+const chatEntrySchema = z.object({
+  kind: z.enum(['chat', 'system', 'correct', 'hint']).default('chat'),
+  author: z.string().trim().max(40).optional(),
+  text: z.string().trim().min(1).max(240),
+  at: z.string().max(40).optional(),
+});
+
+const createMatchSchema = z.object({
+  game: z.enum(['draw-guess', 'gomoku', 'dawn-bay']),
+  roomCode: z.string().trim().max(16).default(''),
+  winnerName: z.string().trim().max(80).default(''),
+  summary: z.string().trim().max(240).default(''),
+  players: z.array(matchPlayerSchema).min(1).max(16),
+  chatLogs: z.array(chatEntrySchema).max(200).default([]),
+  result: z.record(z.string(), z.unknown()).default({}),
+  startedAt: z.string().max(40).optional(),
+  endedAt: z.string().max(40).optional(),
+});
+
+const saveRecordsSchema = z.object({
+  bestScores: z.record(z.string(), z.number().min(0).max(10_000_000)).default({}),
+  bestTimes: z.record(z.string(), z.number().min(0).max(1_000_000)).default({}),
+  bestMemoryMoves: z.record(z.string(), z.number().min(0).max(10_000)).default({}),
+  bestReactionMs: z.number().min(1).max(60_000).nullable().optional(),
+  gomokuWins: z.number().int().min(0).max(1_000_000).default(0),
+  drawGuessWins: z.number().int().min(0).max(1_000_000).default(0),
+  sokobanCleared: z.array(z.number().int().min(0).max(200)).max(200).default([]),
+  dawnBayBestLap: z.number().min(0.1).max(86_400).nullable().optional(),
+  playCounts: z.record(z.string(), z.number().int().min(0).max(1_000_000)).default({}),
+  recentPlays: z
+    .array(
+      z.object({
+        id: z.string().max(64),
+        game: z.string().max(32),
+        metric: z.string().max(80),
+        detail: z.string().max(120).optional(),
+        playedAt: z.string().max(40),
+      }),
+    )
+    .max(50)
+    .default([]),
+  lastPlayed: z.string().max(32).nullable().optional(),
+});
+
+type RecordsBlob = z.infer<typeof saveRecordsSchema>;
+
+const WINDOW_MS = 60_000;
+const MAX_MATCH_SAVES = 15;
+const saveAttempts = new Map<string, { count: number; reset: number }>();
+
+function rateLimited(ip: string): boolean {
+  const now = Date.now();
+  const slot = saveAttempts.get(ip);
+  if (!slot || slot.reset < now) {
+    saveAttempts.set(ip, { count: 1, reset: now + WINDOW_MS });
+    return false;
+  }
+  slot.count += 1;
+  return slot.count > MAX_MATCH_SAVES;
+}
+
+function safeJsonParse<T>(raw: string, fallback: T): T {
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function safeDate(iso?: string): Date {
+  if (!iso) return new Date();
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? new Date() : d;
+}
+
+function mergeRecords(prev: Partial<RecordsBlob>, incoming: RecordsBlob): RecordsBlob {
+  const bestScores: Record<string, number> = { ...(prev.bestScores ?? {}) };
+  for (const [k, v] of Object.entries(incoming.bestScores)) {
+    bestScores[k] = Math.max(bestScores[k] ?? 0, v);
+  }
+
+  const bestTimes: Record<string, number> = { ...(prev.bestTimes ?? {}) };
+  for (const [k, v] of Object.entries(incoming.bestTimes)) {
+    if (v > 0) bestTimes[k] = bestTimes[k] ? Math.min(bestTimes[k], v) : v;
+  }
+
+  const bestMemoryMoves: Record<string, number> = { ...(prev.bestMemoryMoves ?? {}) };
+  for (const [k, v] of Object.entries(incoming.bestMemoryMoves)) {
+    if (v > 0) bestMemoryMoves[k] = bestMemoryMoves[k] ? Math.min(bestMemoryMoves[k], v) : v;
+  }
+
+  const bestReactionMs =
+    prev.bestReactionMs && incoming.bestReactionMs
+      ? Math.min(prev.bestReactionMs, incoming.bestReactionMs)
+      : incoming.bestReactionMs ?? prev.bestReactionMs ?? null;
+
+  const dawnBayBestLap =
+    prev.dawnBayBestLap && incoming.dawnBayBestLap
+      ? Math.min(prev.dawnBayBestLap, incoming.dawnBayBestLap)
+      : incoming.dawnBayBestLap ?? prev.dawnBayBestLap ?? null;
+
+  const sokobanCleared = [
+    ...new Set([...(prev.sokobanCleared ?? []), ...incoming.sokobanCleared]),
+  ].sort((a, b) => a - b);
+
+  const playCounts: Record<string, number> = { ...(prev.playCounts ?? {}) };
+  for (const [k, v] of Object.entries(incoming.playCounts)) {
+    playCounts[k] = Math.max(playCounts[k] ?? 0, v);
+  }
+
+  const seenPlayIds = new Set<string>();
+  const recentPlays = [...incoming.recentPlays, ...(prev.recentPlays ?? [])]
+    .filter((entry) => {
+      if (seenPlayIds.has(entry.id)) return false;
+      seenPlayIds.add(entry.id);
+      return true;
+    })
+    .sort((a, b) => b.playedAt.localeCompare(a.playedAt))
+    .slice(0, 40);
+
+  return {
+    bestScores,
+    bestTimes,
+    bestMemoryMoves,
+    bestReactionMs,
+    gomokuWins: Math.max(prev.gomokuWins ?? 0, incoming.gomokuWins),
+    drawGuessWins: Math.max(prev.drawGuessWins ?? 0, incoming.drawGuessWins),
+    sokobanCleared,
+    dawnBayBestLap,
+    playCounts,
+    recentPlays,
+    lastPlayed: incoming.lastPlayed ?? prev.lastPlayed ?? null,
+  };
+}
+
+const router = Router();
+
+// List persisted online match records
+router.get('/matches', async (req, res) => {
+  const { page, pageSize, skip } = readPage(req.query.page, req.query.pageSize);
+  const game = typeof req.query.game === 'string' ? req.query.game : 'all';
+  const mine = req.query.mine === '1';
+  const { user } = await resolveCaller(req.header('authorization'));
+
+  const filters: Record<string, unknown>[] = [];
+  if (game === 'draw-guess' || game === 'gomoku' || game === 'dawn-bay') {
+    filters.push({ game });
+  }
+  if (mine) {
+    if (!user) {
+      res.status(HttpStatusCodes.OK).json({ items: [], total: 0, page, pageSize });
+      return;
+    }
+    filters.push({
+      OR: [
+        { hostUserId: user.id },
+        { playersJson: { contains: `"username":"${user.username}"` } },
+      ],
+    });
+  }
+  const where = filters.length > 0 ? { AND: filters } : {};
+
+  const [rows, total] = await Promise.all([
+    prisma.arcadeMatch.findMany({
+      where,
+      orderBy: [{ endedAt: 'desc' }, { id: 'desc' }],
+      skip,
+      take: pageSize,
+    }),
+    prisma.arcadeMatch.count({ where }),
+  ]);
+
+  res.status(HttpStatusCodes.OK).json({
+    items: rows.map((row) => {
+      const players = safeJsonParse<unknown[]>(row.playersJson, []);
+      const chatLogs = safeJsonParse<unknown[]>(row.chatLogsJson, []);
+      const result = safeJsonParse<Record<string, unknown>>(row.resultJson, {});
+      return {
+        id: row.id,
+        game: row.game,
+        roomCode: row.roomCode,
+        winnerName: row.winnerName,
+        summary: row.summary,
+        players,
+        chatCount: chatLogs.length,
+        result,
+        startedAt: row.startedAt.toISOString(),
+        endedAt: row.endedAt.toISOString(),
+        canDelete: Boolean(user && (user.roleCode === 'admin' || row.hostUserId === user.id)),
+      };
+    }),
+    total,
+    page,
+    pageSize,
+  });
+});
+
+// Get full online match record including chat logs & round/move details
+router.get('/matches/:id', async (req, res) => {
+  const id = readId(req.params.id);
+  const { user } = await resolveCaller(req.header('authorization'));
+  const row = await prisma.arcadeMatch.findUnique({ where: { id } });
+  if (!row) {
+    throw new RouteError(HttpStatusCodes.NOT_FOUND, '对局记录不存在');
+  }
+  res.status(HttpStatusCodes.OK).json({
+    id: row.id,
+    game: row.game,
+    roomCode: row.roomCode,
+    winnerName: row.winnerName,
+    summary: row.summary,
+    players: safeJsonParse<unknown[]>(row.playersJson, []),
+    chatLogs: safeJsonParse<unknown[]>(row.chatLogsJson, []),
+    result: safeJsonParse<Record<string, unknown>>(row.resultJson, {}),
+    startedAt: row.startedAt.toISOString(),
+    endedAt: row.endedAt.toISOString(),
+    canDelete: Boolean(user && (user.roleCode === 'admin' || row.hostUserId === user.id)),
+  });
+});
+
+// Save a finished online match (host submits once on match completion)
+router.post('/matches', async (req, res) => {
+  const ip = req.ip ?? 'local';
+  if (rateLimited(ip)) {
+    throw new RouteError(HttpStatusCodes.TOO_MANY_REQUESTS, '操作太频繁，请稍后再试');
+  }
+  const input = readBody(createMatchSchema, req.body);
+  const { user } = await resolveCaller(req.header('authorization'));
+
+  const resultJson = JSON.stringify(input.result);
+  if (resultJson.length > 100_000) {
+    throw new RouteError(HttpStatusCodes.BAD_REQUEST, '对局结果数据过大');
+  }
+
+  const created = await prisma.arcadeMatch.create({
+    data: {
+      game: input.game,
+      roomCode: input.roomCode,
+      hostUserId: user?.id ?? null,
+      winnerName: input.winnerName,
+      summary: input.summary,
+      playersJson: JSON.stringify(input.players),
+      chatLogsJson: JSON.stringify(input.chatLogs),
+      resultJson,
+      startedAt: safeDate(input.startedAt),
+      endedAt: safeDate(input.endedAt),
+    },
+  });
+
+  res.status(HttpStatusCodes.CREATED).json({
+    id: created.id,
+    game: created.game,
+    roomCode: created.roomCode,
+    endedAt: created.endedAt.toISOString(),
+  });
+});
+
+// Delete a match record (admin or room host)
+router.delete('/matches/:id', requireAuth, async (req, res) => {
+  const id = readId(req.params.id);
+  const caller = res.locals.user as PublicUser;
+  const row = await prisma.arcadeMatch.findUnique({ where: { id } });
+  if (!row) {
+    throw new RouteError(HttpStatusCodes.NOT_FOUND, '对局记录不存在');
+  }
+  if (caller.roleCode !== 'admin' && row.hostUserId !== caller.id) {
+    throw new RouteError(HttpStatusCodes.FORBIDDEN, '没有权限');
+  }
+  await prisma.arcadeMatch.delete({ where: { id } });
+  res.status(HttpStatusCodes.OK).json({ id, deleted: true });
+});
+
+// Get current user's cloud-synced single-player / arcade records
+router.get('/records', requireAuth, async (_req, res) => {
+  const caller = res.locals.user as PublicUser;
+  const row = await prisma.arcadeRecord.findUnique({
+    where: { userId: caller.id },
+  });
+  if (!row) {
+    res.status(HttpStatusCodes.OK).json({
+      records: null,
+      totalPlays: 0,
+      updatedAt: null,
+    });
+    return;
+  }
+  res.status(HttpStatusCodes.OK).json({
+    records: safeJsonParse<Record<string, unknown>>(row.recordsJson, {}),
+    totalPlays: row.totalPlays,
+    updatedAt: row.updatedAt.toISOString(),
+  });
+});
+
+// Save & merge current user's single-player / arcade records
+router.put('/records', requireAuth, async (req, res) => {
+  const caller = res.locals.user as PublicUser;
+  const incoming = readBody(saveRecordsSchema, req.body);
+  const existing = await prisma.arcadeRecord.findUnique({
+    where: { userId: caller.id },
+  });
+  const prev = existing ? safeJsonParse<Partial<RecordsBlob>>(existing.recordsJson, {}) : {};
+  const merged = mergeRecords(prev, incoming);
+  const totalPlays = Object.values(merged.playCounts).reduce((sum, n) => sum + n, 0);
+
+  const saved = await prisma.arcadeRecord.upsert({
+    where: { userId: caller.id },
+    create: {
+      userId: caller.id,
+      recordsJson: JSON.stringify(merged),
+      totalPlays,
+    },
+    update: {
+      recordsJson: JSON.stringify(merged),
+      totalPlays,
+    },
+  });
+
+  res.status(HttpStatusCodes.OK).json({
+    records: merged,
+    totalPlays: saved.totalPlays,
+    updatedAt: saved.updatedAt.toISOString(),
+  });
+});
+
+export default router;

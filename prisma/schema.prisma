@@ -176,6 +176,7 @@ model User {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   pinyinProgress  PinyinProgress?
+  arcadeRecord    ArcadeRecord?
   postLikes       PostLike[]
   comments        Comment[]       @relation("CommentAuthor")
   repliedComments       Comment[]      @relation("CommentReplyTarget")
@@ -277,4 +278,32 @@ model PinyinProgress {
   streakDays       Int      @default(0)
   lastStudyDate    String   @default("") @db.VarChar(20)
   updatedAt        DateTime @updatedAt
+}
+
+model ArcadeMatch {
+  id           String   @id @default(uuid()) @db.Char(36)
+  game         String   @db.VarChar(32)
+  roomCode     String   @default("") @db.VarChar(16)
+  hostUserId   String?  @db.Char(36)
+  winnerName   String   @default("") @db.VarChar(80)
+  summary      String   @default("") @db.VarChar(240)
+  playersJson  String   @default("[]") @db.Text
+  chatLogsJson String   @default("[]") @db.LongText
+  resultJson   String   @default("{}") @db.LongText
+  startedAt    DateTime @default(now())
+  endedAt      DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  @@index([game, endedAt])
+  @@index([roomCode])
+  @@index([hostUserId])
+}
+
+model ArcadeRecord {
+  id          String   @id @default(uuid()) @db.Char(36)
+  userId      String   @unique @db.Char(36)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recordsJson String   @default("{}") @db.LongText
+  totalPlays  Int      @default(0)
+  updatedAt   DateTime @updatedAt
 }

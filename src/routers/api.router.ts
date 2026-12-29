@@ -1,6 +1,7 @@
 import { Router } from 'express';
 
 import animeRouter from '#src/modules/anime/anime.router.ts';
+import arcadeRouter from '#src/modules/arcade/arcade.router.ts';
 import authRouter from '#src/modules/auth/auth.router.ts';
 import commentsRouter from '#src/modules/comments/comments.router.ts';
 import gamesRouter from '#src/modules/games/games.router.ts';
@@ -43,5 +44,6 @@ apiRouter.use('/roles', rolesRouter);
 apiRouter.use('/uploads', uploadsRouter);
 apiRouter.use('/users', usersRouter);
 apiRouter.use('/pinyin', pinyinRouter);
+apiRouter.use('/arcade', arcadeRouter);
 
 export default apiRouter;
