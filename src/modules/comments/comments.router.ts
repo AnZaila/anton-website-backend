@@ -8,6 +8,11 @@ import { readBody, readId, readPage, readQueryText } from '#src/lib/http.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
 import { requirePermission } from '#src/middleware/require-permission.ts';
+import {
+  notifyCommentCreated,
+  notifyCommentLike,
+  removeCommentLikeNotification,
+} from '#src/modules/notifications/notify.ts';
 
 const createCommentSchema = z.object({
   content: z
@@ -223,6 +228,7 @@ router.post('/post/:postId', requireAuth, async (req, res) => {
   }
 
   let rootParentId: string | null = null;
+  let parentAuthorId: string | null = null;
   let replyToUserId: string | null = input.replyToUserId ?? null;
 
   if (input.parentId) {
@@ -235,6 +241,7 @@ router.post('/post/:postId', requireAuth, async (req, res) => {
     }
     // Flatten nested replies under the root comment while preserving @replyToUserId
     rootParentId = parent.parentId ?? parent.id;
+    parentAuthorId = parent.userId;
     if (!replyToUserId) {
       replyToUserId = parent.userId;
     }
@@ -252,6 +259,16 @@ router.post('/post/:postId', requireAuth, async (req, res) => {
       user: { select: authorSelect },
       replyToUser: { select: authorSelect },
     },
+  });
+
+  void notifyCommentCreated({
+    actorId: caller.id,
+    postId,
+    commentId: created.id,
+    parentId: rootParentId,
+    parentAuthorId,
+    replyToUserId,
+    content: input.content,
   });
 
   res.status(HttpStatusCodes.CREATED).json({
@@ -276,7 +293,7 @@ router.post('/:id/like', requireAuth, async (req, res) => {
   const caller = res.locals.user as PublicUser;
   const comment = await prisma.comment.findUnique({
     where: { id },
-    select: { id: true, deletedAt: true },
+    select: { id: true, postId: true, userId: true, content: true, deletedAt: true },
   });
   if (!comment || comment.deletedAt) {
     throw new RouteError(HttpStatusCodes.NOT_FOUND, '评论不存在或已删除');
@@ -288,9 +305,17 @@ router.post('/:id/like', requireAuth, async (req, res) => {
     await prisma.commentLike.delete({
       where: { commentId_userId: { commentId: id, userId: caller.id } },
     });
+    void removeCommentLikeNotification(caller.id, id);
   } else {
     await prisma.commentLike.create({
       data: { commentId: id, userId: caller.id },
+    });
+    void notifyCommentLike({
+      actorId: caller.id,
+      recipientId: comment.userId,
+      postId: comment.postId,
+      commentId: id,
+      content: comment.content,
     });
   }
   const likeCount = await prisma.commentLike.count({ where: { commentId: id } });

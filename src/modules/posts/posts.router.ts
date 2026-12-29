@@ -12,6 +12,7 @@ import { joinTags, splitTags } from '#src/lib/tags.ts';
 import { hasPermission, resolveCaller, type PublicUser } from '#src/lib/access.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
 import { requirePermission } from '#src/middleware/require-permission.ts';
+import { notifyPostLike, removePostLikeNotification } from '#src/modules/notifications/notify.ts';
 
 const postSchema = z.object({
   title: z.string().trim().min(1, { error: '写一个标题' }).max(160),
@@ -192,10 +193,12 @@ router.post('/:id/like', requireAuth, async (req, res) => {
     await prisma.postLike.delete({
       where: { postId_userId: { postId: id, userId: caller.id } },
     });
+    void removePostLikeNotification(caller.id, id);
   } else {
     await prisma.postLike.create({
       data: { postId: id, userId: caller.id },
     });
+    void notifyPostLike(caller.id, id);
   }
   const likeCount = await prisma.postLike.count({ where: { postId: id } });
   res.status(HttpStatusCodes.OK).json({ liked: !existing, likeCount });
