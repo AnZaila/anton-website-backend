@@ -3,10 +3,11 @@ import { z } from 'zod';
 
 import { RouteError } from '#src/common/classes/route-errors.ts';
 import HttpStatusCodes from '#src/common/constants/HttpStatusCodes.ts';
-import { resolveCaller, type PublicUser } from '#src/lib/access.ts';
-import { readBody, readId, readPage } from '#src/lib/http.ts';
+import { hasPermission, resolveCaller, type PublicUser } from '#src/lib/access.ts';
+import { readBody, readId, readPage, readQueryText } from '#src/lib/http.ts';
 import { prisma } from '#src/lib/prisma.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
+import { requirePermission } from '#src/middleware/require-permission.ts';
 
 const matchPlayerSchema = z.object({
   id: z.string().trim().max(40).default(''),
@@ -162,11 +163,27 @@ router.get('/matches', async (req, res) => {
   const { page, pageSize, skip } = readPage(req.query.page, req.query.pageSize);
   const game = typeof req.query.game === 'string' ? req.query.game : 'all';
   const mine = req.query.mine === '1';
-  const { user } = await resolveCaller(req.header('authorization'));
+  const q = readQueryText(req.query.q);
+  const header = req.header('authorization');
+  const [{ user }, canManage] = await Promise.all([
+    resolveCaller(header),
+    hasPermission(header, 'arcade:write'),
+  ]);
 
   const filters: Record<string, unknown>[] = [];
   if (game === 'draw-guess' || game === 'gomoku' || game === 'dawn-bay') {
     filters.push({ game });
+  }
+  if (q) {
+    filters.push({
+      OR: [
+        { roomCode: { contains: q } },
+        { winnerName: { contains: q } },
+        { summary: { contains: q } },
+        { playersJson: { contains: q } },
+        { chatLogsJson: { contains: q } },
+      ],
+    });
   }
   if (mine) {
     if (!user) {
@@ -208,7 +225,7 @@ router.get('/matches', async (req, res) => {
         result,
         startedAt: row.startedAt.toISOString(),
         endedAt: row.endedAt.toISOString(),
-        canDelete: Boolean(user && (user.roleCode === 'admin' || row.hostUserId === user.id)),
+        canDelete: Boolean(user && (user.roleCode === 'admin' || canManage || row.hostUserId === user.id)),
       };
     }),
     total,
@@ -220,7 +237,11 @@ router.get('/matches', async (req, res) => {
 // Get full online match record including chat logs & round/move details
 router.get('/matches/:id', async (req, res) => {
   const id = readId(req.params.id);
-  const { user } = await resolveCaller(req.header('authorization'));
+  const header = req.header('authorization');
+  const [{ user }, canManage] = await Promise.all([
+    resolveCaller(header),
+    hasPermission(header, 'arcade:write'),
+  ]);
   const row = await prisma.arcadeMatch.findUnique({ where: { id } });
   if (!row) {
     throw new RouteError(HttpStatusCodes.NOT_FOUND, '对局记录不存在');
@@ -236,7 +257,7 @@ router.get('/matches/:id', async (req, res) => {
     result: safeJsonParse<Record<string, unknown>>(row.resultJson, {}),
     startedAt: row.startedAt.toISOString(),
     endedAt: row.endedAt.toISOString(),
-    canDelete: Boolean(user && (user.roleCode === 'admin' || row.hostUserId === user.id)),
+    canDelete: Boolean(user && (user.roleCode === 'admin' || canManage || row.hostUserId === user.id)),
   });
 });
 
@@ -277,7 +298,7 @@ router.post('/matches', async (req, res) => {
   });
 });
 
-// Delete a match record (admin or room host)
+// Delete a match record (admin, arcade:write, or room host)
 router.delete('/matches/:id', requireAuth, async (req, res) => {
   const id = readId(req.params.id);
   const caller = res.locals.user as PublicUser;
@@ -285,12 +306,89 @@ router.delete('/matches/:id', requireAuth, async (req, res) => {
   if (!row) {
     throw new RouteError(HttpStatusCodes.NOT_FOUND, '对局记录不存在');
   }
-  if (caller.roleCode !== 'admin' && row.hostUserId !== caller.id) {
+  const canManage =
+    caller.roleCode === 'admin' ||
+    (await hasPermission(req.header('authorization'), 'arcade:write'));
+  if (!canManage && row.hostUserId !== caller.id) {
     throw new RouteError(HttpStatusCodes.FORBIDDEN, '没有权限');
   }
   await prisma.arcadeMatch.delete({ where: { id } });
   res.status(HttpStatusCodes.OK).json({ id, deleted: true });
 });
+
+// Admin: list all users' cloud-synced play records
+router.get(
+  '/manage/records',
+  requireAuth,
+  requirePermission('arcade:view', 'arcade:write'),
+  async (req, res) => {
+    const { page, pageSize, skip } = readPage(req.query.page, req.query.pageSize);
+    const q = readQueryText(req.query.q);
+    const where = q
+      ? {
+          user: {
+            OR: [
+              { username: { contains: q } },
+              { displayName: { contains: q } },
+            ],
+          },
+        }
+      : {};
+
+    const [rows, total] = await Promise.all([
+      prisma.arcadeRecord.findMany({
+        where,
+        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        skip,
+        take: pageSize,
+        include: {
+          user: {
+            select: {
+              id: true,
+              username: true,
+              displayName: true,
+              avatarConfig: true,
+              roleCode: true,
+            },
+          },
+        },
+      }),
+      prisma.arcadeRecord.count({ where }),
+    ]);
+
+    res.status(HttpStatusCodes.OK).json({
+      items: rows.map((row) => ({
+        id: row.id,
+        userId: row.userId,
+        user: {
+          id: row.user.id,
+          username: row.user.username,
+          displayName: row.user.displayName || row.user.username,
+          avatarConfig: row.user.avatarConfig ?? '',
+          roleCode: row.user.roleCode,
+        },
+        totalPlays: row.totalPlays,
+        records: safeJsonParse<Record<string, unknown>>(row.recordsJson, {}),
+        updatedAt: row.updatedAt.toISOString(),
+      })),
+      total,
+      page,
+      pageSize,
+    });
+  },
+);
+
+// Admin: reset/delete a user's cloud-synced play records
+router.delete(
+  '/manage/records/:userId',
+  requireAuth,
+  requirePermission('arcade:write'),
+  async (req, res) => {
+    const userId = readId(req.params.userId);
+    await prisma.arcadeRecord.deleteMany({ where: { userId } });
+    res.status(HttpStatusCodes.OK).json({ userId, deleted: true });
+  },
+);
 
 // Get current user's cloud-synced single-player / arcade records
 router.get('/records', requireAuth, async (_req, res) => {

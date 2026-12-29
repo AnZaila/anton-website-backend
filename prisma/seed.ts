@@ -45,6 +45,7 @@ const permissionByPath: Record<string, string> = {
   '/manage/resume': 'resume:view',
   '/manage/places': 'places:view',
   '/manage/marquee': 'marquee:view',
+  '/manage/arcade': 'arcade:view',
 };
 
 // 1. 内置角色：访客 / 普通用户 / 管理员
@@ -147,6 +148,7 @@ if (manageDir) {
         { label: '简历', path: '/manage/resume', icon: 'description', kind: 'menu', permissionCode: 'resume:view', sortOrder: 9, visible: true, parentId: manageDir.id },
         { label: '去过', path: '/manage/places', icon: 'place', kind: 'menu', permissionCode: 'places:view', sortOrder: 10, visible: true, parentId: manageDir.id },
         { label: '跑马灯', path: '/manage/marquee', icon: 'view_carousel', kind: 'menu', permissionCode: 'marquee:view', sortOrder: 11, visible: true, parentId: manageDir.id },
+        { label: '游乐场记录', path: '/manage/arcade', icon: 'history', kind: 'menu', permissionCode: 'arcade:view', sortOrder: 12, visible: true, parentId: manageDir.id },
       ],
     });
   } else {
@@ -175,6 +177,21 @@ if (manageDir) {
           kind: 'menu',
           permissionCode: 'comments:view',
           sortOrder: 6,
+          visible: true,
+          parentId: manageDir.id,
+        },
+      });
+    }
+    const arcadeManageMenu = await prisma.menu.findFirst({ where: { path: '/manage/arcade' } });
+    if (!arcadeManageMenu) {
+      await prisma.menu.create({
+        data: {
+          label: '游乐场记录',
+          path: '/manage/arcade',
+          icon: 'history',
+          kind: 'menu',
+          permissionCode: 'arcade:view',
+          sortOrder: 12,
           visible: true,
           parentId: manageDir.id,
         },
