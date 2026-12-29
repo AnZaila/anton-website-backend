@@ -34,6 +34,59 @@ function parseJsonCount(raw: string | undefined): number {
 
 const router = Router();
 
+router.get('/profile/:username', async (req, res) => {
+  const username = String(req.params.username ?? '').trim().toLowerCase();
+  if (!username) throw new RouteError(HttpStatusCodes.NOT_FOUND, '用户不存在');
+  const user = await prisma.user.findUnique({
+    where: { username },
+    include: { pinyinProgress: true },
+  });
+  if (!user || !user.active) {
+    throw new RouteError(HttpStatusCodes.NOT_FOUND, '用户不存在');
+  }
+  const [commentsCount, likesReceived, postLikesCount, recentComments] = await Promise.all([
+    prisma.comment.count({ where: { userId: user.id, deletedAt: null } }),
+    prisma.commentLike.count({ where: { comment: { userId: user.id, deletedAt: null } } }),
+    prisma.postLike.count({ where: { userId: user.id } }),
+    prisma.comment.findMany({
+      where: { userId: user.id, deletedAt: null, post: { published: true } },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+      include: {
+        post: { select: { id: true, title: true } },
+        _count: { select: { likes: true } },
+      },
+    }),
+  ]);
+  res.status(HttpStatusCodes.OK).json({
+    user: {
+      id: user.id,
+      username: user.username,
+      displayName: user.displayName || user.username,
+      bio: user.bio ?? '',
+      avatarConfig: user.avatarConfig ?? '',
+      roleCode: user.roleCode,
+      createdAt: user.createdAt.toISOString(),
+    },
+    stats: {
+      commentsCount,
+      likesReceived,
+      postLikesCount,
+      pinyinXp: user.pinyinProgress?.xp ?? 0,
+      pinyinLessons: parseJsonCount(user.pinyinProgress?.completedLessons),
+      pinyinBestWpm: user.pinyinProgress?.typingBestWpm ?? 0,
+    },
+    recentComments: recentComments.map((c) => ({
+      id: c.id,
+      postId: c.post.id,
+      postTitle: c.post.title,
+      content: c.content,
+      likeCount: c._count.likes,
+      createdAt: c.createdAt.toISOString(),
+    })),
+  });
+});
+
 router.get('/', requireAuth, requirePermission('users:view', 'users:write'), async (_req, res) => {
   const [rows, registrationEnabled] = await Promise.all([
     prisma.user.findMany({
@@ -49,6 +102,7 @@ router.get('/', requireAuth, requirePermission('users:view', 'users:write'), asy
       username: u.username,
       displayName: u.displayName || u.username,
       email: u.email ?? '',
+      avatarConfig: u.avatarConfig ?? '',
       roleCode: u.roleCode,
       active: u.active,
       createdAt: u.createdAt.toISOString(),
@@ -109,6 +163,7 @@ router.patch('/:id', requireAuth, requirePermission('users:write'), async (req, 
     username: updated.username,
     displayName: updated.displayName || updated.username,
     email: updated.email ?? '',
+    avatarConfig: updated.avatarConfig ?? '',
     roleCode: updated.roleCode,
     active: updated.active,
     createdAt: updated.createdAt.toISOString(),

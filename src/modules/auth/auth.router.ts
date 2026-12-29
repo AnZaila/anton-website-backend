@@ -53,6 +53,34 @@ const changePasswordSchema = z.object({
   newPassword: passwordSchema,
 });
 
+const updateProfileSchema = z.object({
+  displayName: z.string().trim().min(1, { error: '昵称不能为空' }).max(40).optional(),
+  bio: z.string().trim().max(240, { error: '个人简介最多 240 字' }).optional(),
+  email: z
+    .string()
+    .trim()
+    .max(160)
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v.length > 0 ? v.toLowerCase() : null))
+    .refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), { error: '邮箱格式不正确' }),
+  avatarConfig: z
+    .string()
+    .max(2000, { error: '头像配置过长' })
+    .optional()
+    .refine(
+      (v) => {
+        if (!v) return true;
+        try {
+          const parsed = JSON.parse(v) as unknown;
+          return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed);
+        } catch {
+          return false;
+        }
+      },
+      { error: '头像配置格式不正确' },
+    ),
+});
+
 function limited(ip: string): boolean {
   const now = Date.now();
   const slot = attempts.get(ip);
@@ -69,6 +97,8 @@ function presentUser(row: {
   username: string;
   displayName: string;
   email: string | null;
+  bio: string;
+  avatarConfig: string;
   roleCode: string;
 }): PublicUser {
   return {
@@ -76,6 +106,8 @@ function presentUser(row: {
     username: row.username,
     displayName: row.displayName || row.username,
     email: row.email ?? '',
+    bio: row.bio ?? '',
+    avatarConfig: row.avatarConfig ?? '',
     roleCode: row.roleCode,
   };
 }
@@ -187,6 +219,33 @@ router.put('/password', requireAuth, async (req, res) => {
     data: { passwordHash: hashPassword(newPassword) },
   });
   res.status(HttpStatusCodes.OK).json({ ok: true });
+});
+
+router.put('/profile', requireAuth, async (req, res) => {
+  const caller = res.locals.user as PublicUser;
+  const input = readBody(updateProfileSchema, req.body);
+  if (input.email) {
+    const taken = await prisma.user.findFirst({
+      where: { email: input.email, id: { not: caller.id } },
+    });
+    if (taken) throw new RouteError(HttpStatusCodes.CONFLICT, '该邮箱已被使用');
+  }
+  const data: {
+    displayName?: string;
+    bio?: string;
+    email?: string | null;
+    avatarConfig?: string;
+  } = {};
+  if (input.displayName !== undefined) data.displayName = input.displayName;
+  if (input.bio !== undefined) data.bio = input.bio;
+  if (input.email !== undefined) data.email = input.email;
+  if (input.avatarConfig !== undefined) data.avatarConfig = input.avatarConfig;
+
+  const updated = await prisma.user.update({
+    where: { id: caller.id },
+    data,
+  });
+  res.status(HttpStatusCodes.OK).json({ user: presentUser(updated) });
 });
 
 export default router;

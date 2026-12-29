@@ -9,6 +9,8 @@ export type PublicUser = {
   username: string;
   displayName: string;
   email: string;
+  bio: string;
+  avatarConfig: string;
   roleCode: string;
 };
 
@@ -20,7 +22,16 @@ export async function resolveCaller(header: string | undefined): Promise<{
   if (!payload) return { user: null, roles: ['guest'] };
   const row = await prisma.user.findUnique({
     where: { id: payload.userId },
-    select: { id: true, username: true, displayName: true, email: true, roleCode: true, active: true },
+    select: {
+      id: true,
+      username: true,
+      displayName: true,
+      email: true,
+      bio: true,
+      avatarConfig: true,
+      roleCode: true,
+      active: true,
+    },
   });
   if (!row || !row.active) return { user: null, roles: ['guest'] };
   return {
@@ -29,6 +40,8 @@ export async function resolveCaller(header: string | undefined): Promise<{
       username: row.username,
       displayName: row.displayName || row.username,
       email: row.email ?? '',
+      bio: row.bio ?? '',
+      avatarConfig: row.avatarConfig ?? '',
       roleCode: row.roleCode,
     },
     roles: [row.roleCode],

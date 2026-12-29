@@ -2,6 +2,7 @@ import { Router } from 'express';
 
 import animeRouter from '#src/modules/anime/anime.router.ts';
 import authRouter from '#src/modules/auth/auth.router.ts';
+import commentsRouter from '#src/modules/comments/comments.router.ts';
 import gamesRouter from '#src/modules/games/games.router.ts';
 import homeRouter from '#src/modules/home/home.router.ts';
 import marqueeRouter from '#src/modules/marquee/marquee.router.ts';
@@ -31,6 +32,7 @@ apiRouter.use('/profile', profileRouter);
 apiRouter.use('/skills', skillsRouter);
 apiRouter.use('/places', placesRouter);
 apiRouter.use('/posts', postsRouter);
+apiRouter.use('/comments', commentsRouter);
 apiRouter.use('/projects', projectsRouter);
 apiRouter.use('/games', gamesRouter);
 apiRouter.use('/anime', animeRouter);

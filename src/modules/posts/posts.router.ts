@@ -9,7 +9,7 @@ import { prisma } from '#src/lib/prisma.ts';
 import { mediaUrl } from '#src/lib/schemas.ts';
 import { slugify } from '#src/lib/slug.ts';
 import { joinTags, splitTags } from '#src/lib/tags.ts';
-import { hasPermission } from '#src/lib/access.ts';
+import { hasPermission, resolveCaller, type PublicUser } from '#src/lib/access.ts';
 import { requireAuth } from '#src/middleware/require-auth.ts';
 import { requirePermission } from '#src/middleware/require-permission.ts';
 
@@ -91,13 +91,30 @@ router.get('/', requirePermission('posts:view', 'posts:write'), async (req, res)
       : []),
   ];
   const where = filters.length > 0 ? { AND: filters } : {};
+  const { user } = await resolveCaller(req.header('authorization'));
   const [items, total, tagRows] = await Promise.all([
     prisma.post.findMany({
       where,
       orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
       skip,
       take: pageSize,
-      select: listSelect,
+      select: {
+        ...listSelect,
+        _count: {
+          select: {
+            likes: true,
+            comments: { where: { deletedAt: null } },
+          },
+        },
+        ...(user
+          ? {
+              likes: {
+                where: { userId: user.id },
+                select: { userId: true },
+              },
+            }
+          : {}),
+      },
     }),
     prisma.post.count({ where }),
     prisma.post.findMany({
@@ -107,7 +124,15 @@ router.get('/', requirePermission('posts:view', 'posts:write'), async (req, res)
   ]);
   const tags = [...new Set(tagRows.flatMap((row) => splitTags(row.tags)))];
   res.status(HttpStatusCodes.OK).json({
-    items: items.map(toPost),
+    items: items.map((row) => {
+      const { _count, likes, ...rest } = row as typeof row & { likes?: { userId: string }[] };
+      return {
+        ...toPost(rest),
+        likeCount: _count.likes,
+        commentCount: _count.comments,
+        liked: Boolean(likes && likes.length > 0),
+      };
+    }),
     total,
     page,
     pageSize,
@@ -117,12 +142,63 @@ router.get('/', requirePermission('posts:view', 'posts:write'), async (req, res)
 
 router.get('/:id', requirePermission('posts:view', 'posts:write'), async (req, res) => {
   const id = readId(req.params.id);
-  const post = await prisma.post.findUnique({ where: { id } });
-  const canWrite = await hasPermission(req.header('authorization'), 'posts:write');
+  const header = req.header('authorization');
+  const [{ user }, canWrite] = await Promise.all([
+    resolveCaller(header),
+    hasPermission(header, 'posts:write'),
+  ]);
+  const post = await prisma.post.findUnique({
+    where: { id },
+    include: {
+      _count: {
+        select: {
+          likes: true,
+          comments: { where: { deletedAt: null } },
+        },
+      },
+      ...(user
+        ? {
+            likes: {
+              where: { userId: user.id },
+              select: { userId: true },
+            },
+          }
+        : {}),
+    },
+  });
   if (!post || (!post.published && !canWrite)) {
     throw new RouteError(HttpStatusCodes.NOT_FOUND, '没有这篇帖子');
   }
-  res.status(HttpStatusCodes.OK).json(toPost(post));
+  const { _count, likes, ...rest } = post as typeof post & { likes?: { userId: string }[] };
+  res.status(HttpStatusCodes.OK).json({
+    ...toPost(rest),
+    likeCount: _count.likes,
+    commentCount: _count.comments,
+    liked: Boolean(likes && likes.length > 0),
+  });
+});
+
+router.post('/:id/like', requireAuth, async (req, res) => {
+  const id = readId(req.params.id);
+  const caller = res.locals.user as PublicUser;
+  const post = await prisma.post.findUnique({ where: { id }, select: { id: true, published: true } });
+  if (!post || !post.published) {
+    throw new RouteError(HttpStatusCodes.NOT_FOUND, '没有这篇帖子');
+  }
+  const existing = await prisma.postLike.findUnique({
+    where: { postId_userId: { postId: id, userId: caller.id } },
+  });
+  if (existing) {
+    await prisma.postLike.delete({
+      where: { postId_userId: { postId: id, userId: caller.id } },
+    });
+  } else {
+    await prisma.postLike.create({
+      data: { postId: id, userId: caller.id },
+    });
+  }
+  const likeCount = await prisma.postLike.count({ where: { postId: id } });
+  res.status(HttpStatusCodes.OK).json({ liked: !existing, likeCount });
 });
 
 router.post('/', requireAuth, requirePermission('posts:write'), async (req, res) => {
