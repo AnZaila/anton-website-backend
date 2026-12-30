@@ -49,6 +49,7 @@ const saveRecordsSchema = z.object({
   drawGuessWins: z.number().int().min(0).max(1_000_000).default(0),
   sokobanCleared: z.array(z.number().int().min(0).max(200)).max(200).default([]),
   screwBestLevel: z.number().int().min(0).max(10_000).default(0),
+  arrowBestLevel: z.number().int().min(0).max(10_000).default(0),
   dawnBayBestLap: z.number().min(0.1).max(86_400).nullable().optional(),
   playCounts: z.record(z.string(), z.number().int().min(0).max(1_000_000)).default({}),
   recentPlays: z
@@ -151,6 +152,7 @@ function mergeRecords(prev: Partial<RecordsBlob>, incoming: RecordsBlob): Record
     drawGuessWins: Math.max(prev.drawGuessWins ?? 0, incoming.drawGuessWins),
     sokobanCleared,
     screwBestLevel: Math.max(prev.screwBestLevel ?? 0, incoming.screwBestLevel),
+    arrowBestLevel: Math.max(prev.arrowBestLevel ?? 0, incoming.arrowBestLevel),
     dawnBayBestLap,
     playCounts,
     recentPlays,
