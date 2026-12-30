@@ -3,12 +3,13 @@ import type http from 'node:http';
 import logger from 'jet-logger';
 import { type RawData, WebSocket, WebSocketServer } from 'ws';
 
-type GameKind = 'gomoku' | 'dawn-bay' | 'draw-guess';
+type GameKind = 'gomoku' | 'dawn-bay' | 'draw-guess' | 'zombie-survivor';
 
 const GAME_LIMITS: Record<GameKind, number> = {
   gomoku: 2,
   'dawn-bay': 4,
   'draw-guess': 8,
+  'zombie-survivor': 4,
 };
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -62,7 +63,7 @@ function sanitizeCode(raw: unknown): string {
 }
 
 function isGameKind(raw: unknown): raw is GameKind {
-  return raw === 'gomoku' || raw === 'dawn-bay' || raw === 'draw-guess';
+  return raw === 'gomoku' || raw === 'dawn-bay' || raw === 'draw-guess' || raw === 'zombie-survivor';
 }
 
 function generateRoomCode(rooms: Map<string, ArcadeRoom>): string {

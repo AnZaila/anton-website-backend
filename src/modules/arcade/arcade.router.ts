@@ -29,7 +29,7 @@ const chatEntrySchema = z.object({
 });
 
 const createMatchSchema = z.object({
-  game: z.enum(['draw-guess', 'gomoku', 'dawn-bay']),
+  game: z.enum(['draw-guess', 'gomoku', 'dawn-bay', 'zombie-survivor']),
   roomCode: z.string().trim().max(16).default(''),
   winnerName: z.string().trim().max(80).default(''),
   summary: z.string().trim().max(240).default(''),
@@ -50,6 +50,26 @@ const saveRecordsSchema = z.object({
   sokobanCleared: z.array(z.number().int().min(0).max(200)).max(200).default([]),
   screwBestLevel: z.number().int().min(0).max(10_000).default(0),
   arrowBestLevel: z.number().int().min(0).max(10_000).default(0),
+  zombieProgress: z
+    .object({
+      gold: z.number().int().min(0).max(10_000_000).default(0),
+      unlockedWeapons: z.array(z.string().max(24)).max(20).default(['rifle']),
+      unlockedOutfits: z.array(z.string().max(24)).max(20).default(['agent']),
+      selectedWeapon: z.string().max(24).default('rifle'),
+      selectedOutfit: z.string().max(24).default('agent'),
+      metaLevels: z
+        .object({
+          attack: z.number().int().min(0).max(10).default(0),
+          armor: z.number().int().min(0).max(10).default(0),
+          agility: z.number().int().min(0).max(10).default(0),
+          greed: z.number().int().min(0).max(10).default(0),
+        })
+        .default({ attack: 0, armor: 0, agility: 0, greed: 0 }),
+      bestTimeSec: z.number().int().min(0).max(86_400).default(0),
+      bestKills: z.number().int().min(0).max(10_000_000).default(0),
+      bestWave: z.number().int().min(0).max(1000).default(0),
+    })
+    .optional(),
   dawnBayBestLap: z.number().min(0.1).max(86_400).nullable().optional(),
   playCounts: z.record(z.string(), z.number().int().min(0).max(1_000_000)).default({}),
   recentPlays: z
@@ -143,6 +163,27 @@ function mergeRecords(prev: Partial<RecordsBlob>, incoming: RecordsBlob): Record
     .sort((a, b) => b.playedAt.localeCompare(a.playedAt))
     .slice(0, 40);
 
+  const prevZ = prev.zombieProgress;
+  const incZ = incoming.zombieProgress;
+  const zombieProgress = incZ
+    ? {
+        gold: incZ.gold,
+        unlockedWeapons: [...new Set(['rifle', ...(prevZ?.unlockedWeapons ?? []), ...incZ.unlockedWeapons])],
+        unlockedOutfits: [...new Set(['agent', ...(prevZ?.unlockedOutfits ?? []), ...incZ.unlockedOutfits])],
+        selectedWeapon: incZ.selectedWeapon,
+        selectedOutfit: incZ.selectedOutfit,
+        metaLevels: {
+          attack: Math.max(prevZ?.metaLevels?.attack ?? 0, incZ.metaLevels.attack),
+          armor: Math.max(prevZ?.metaLevels?.armor ?? 0, incZ.metaLevels.armor),
+          agility: Math.max(prevZ?.metaLevels?.agility ?? 0, incZ.metaLevels.agility),
+          greed: Math.max(prevZ?.metaLevels?.greed ?? 0, incZ.metaLevels.greed),
+        },
+        bestTimeSec: Math.max(prevZ?.bestTimeSec ?? 0, incZ.bestTimeSec),
+        bestKills: Math.max(prevZ?.bestKills ?? 0, incZ.bestKills),
+        bestWave: Math.max(prevZ?.bestWave ?? 0, incZ.bestWave),
+      }
+    : prevZ;
+
   return {
     bestScores,
     bestTimes,
@@ -153,6 +194,7 @@ function mergeRecords(prev: Partial<RecordsBlob>, incoming: RecordsBlob): Record
     sokobanCleared,
     screwBestLevel: Math.max(prev.screwBestLevel ?? 0, incoming.screwBestLevel),
     arrowBestLevel: Math.max(prev.arrowBestLevel ?? 0, incoming.arrowBestLevel),
+    ...(zombieProgress ? { zombieProgress } : {}),
     dawnBayBestLap,
     playCounts,
     recentPlays,
