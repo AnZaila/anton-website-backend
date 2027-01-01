@@ -45,6 +45,14 @@ const tacticalChipSchema = z.object({
   rarity: z.enum(['common', 'rare', 'epic', 'legendary']),
   stat: z.enum(['damage', 'crit', 'ult', 'gadget', 'hp', 'vamp']),
   value: z.number().int().min(1).max(10_000),
+  perk: z.enum(['dodge_heal', 'start_shield', 'auto_bolt', 'boss_slayer']).optional(),
+});
+
+const dailyChallengeRecordSchema = z.object({
+  score: z.number().int().min(0).max(100_000_000).default(0),
+  kills: z.number().int().min(0).max(10_000_000).default(0),
+  timeSec: z.number().int().min(0).max(86_400).default(0),
+  cleared: z.boolean().default(false),
 });
 
 const dailyBountyItemSchema = z.object({
@@ -151,6 +159,11 @@ const saveRecordsSchema = z.object({
       bestTimeSec: z.number().int().min(0).max(86_400).default(0),
       bestKills: z.number().int().min(0).max(10_000_000).default(0),
       bestWave: z.number().int().min(0).max(1000).default(0),
+      bestiaryKills: z.record(z.string().max(32), z.number().int().min(0).max(100_000_000)).default({}),
+      bestiaryClaimedTier: z.record(z.string().max(32), z.number().int().min(0).max(3)).default({}),
+      bossRushBestSec: z.number().int().min(0).max(86_400).default(0),
+      bossRushClears: z.number().int().min(0).max(1_000_000).default(0),
+      dailyChallengeBest: z.record(z.string().max(20), dailyChallengeRecordSchema).default({}),
     })
     .optional(),
   dawnBayBestLap: z.number().min(0.1).max(86_400).nullable().optional(),
@@ -258,6 +271,32 @@ function mergeRecords(prev: Partial<RecordsBlob>, incoming: RecordsBlob): Record
         for (const [k, v] of Object.entries(incZ.stageStars ?? {})) {
           stageStars[k] = Math.max(stageStars[k] ?? 0, v);
         }
+        const bestiaryKills: Record<string, number> = { ...(prevZ?.bestiaryKills ?? {}) };
+        for (const [k, v] of Object.entries(incZ.bestiaryKills ?? {})) {
+          bestiaryKills[k] = Math.max(bestiaryKills[k] ?? 0, v);
+        }
+        const bestiaryClaimedTier: Record<string, number> = { ...(prevZ?.bestiaryClaimedTier ?? {}) };
+        for (const [k, v] of Object.entries(incZ.bestiaryClaimedTier ?? {})) {
+          bestiaryClaimedTier[k] = Math.max(bestiaryClaimedTier[k] ?? 0, v);
+        }
+        const dailyChallengeBest: Record<string, z.infer<typeof dailyChallengeRecordSchema>> = {
+          ...(prevZ?.dailyChallengeBest ?? {}),
+        };
+        for (const [k, v] of Object.entries(incZ.dailyChallengeBest ?? {})) {
+          const prevDay = dailyChallengeBest[k];
+          if (!prevDay || v.score > prevDay.score || (v.cleared && !prevDay.cleared)) {
+            dailyChallengeBest[k] = {
+              score: Math.max(prevDay?.score ?? 0, v.score),
+              kills: Math.max(prevDay?.kills ?? 0, v.kills),
+              timeSec: Math.max(prevDay?.timeSec ?? 0, v.timeSec),
+              cleared: Boolean(prevDay?.cleared || v.cleared),
+            };
+          }
+        }
+        const prevRush = prevZ?.bossRushBestSec ?? 0;
+        const incRush = incZ.bossRushBestSec ?? 0;
+        const bossRushBestSec =
+          prevRush > 0 && incRush > 0 ? Math.min(prevRush, incRush) : Math.max(prevRush, incRush);
         const prevSt = prevZ?.stats;
         const incSt = incZ.stats;
         const unlockedStarPowers = [
@@ -316,6 +355,11 @@ function mergeRecords(prev: Partial<RecordsBlob>, incoming: RecordsBlob): Record
           bestTimeSec: Math.max(prevZ?.bestTimeSec ?? 0, incZ.bestTimeSec),
           bestKills: Math.max(prevZ?.bestKills ?? 0, incZ.bestKills),
           bestWave: Math.max(prevZ?.bestWave ?? 0, incZ.bestWave),
+          bestiaryKills,
+          bestiaryClaimedTier,
+          bossRushBestSec,
+          bossRushClears: Math.max(prevZ?.bossRushClears ?? 0, incZ.bossRushClears ?? 0),
+          dailyChallengeBest,
         };
       })()
     : prevZ;
@@ -737,9 +781,13 @@ router.delete(
   },
 );
 
-// Public Global Leaderboard for Zombie Survivor 3D (Survival Time / Best Kills / Stage Campaign!)
+// Public Global Leaderboard for Zombie Survivor 3D (Time / Kills / Stage / Boss Rush / Daily Challenge!)
 router.get('/leaderboard/zombie', async (req, res) => {
   const sort = typeof req.query.sort === 'string' ? req.query.sort : 'time';
+  const dateKey =
+    typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
+      ? req.query.date
+      : new Date().toISOString().slice(0, 10);
   const rows = await prisma.arcadeRecord.findMany({
     take: 250,
     orderBy: { updatedAt: 'desc' },
@@ -764,6 +812,10 @@ router.get('/leaderboard/zombie', async (req, res) => {
     bestKills: number;
     bestWave: number;
     bestStage: number;
+    bossRushBestSec: number;
+    bossRushClears: number;
+    dailyScore: number;
+    dailyCleared: boolean;
     selectedWeapon: string;
     selectedOutfit: string;
     campaignsWon: number;
@@ -777,7 +829,16 @@ router.get('/leaderboard/zombie', async (req, res) => {
     const bestTimeSec = Number(zp.bestTimeSec ?? 0);
     const bestKills = Number(zp.bestKills ?? 0);
     const bestStage = Number(zp.bestStage ?? 0);
-    if (bestTimeSec <= 0 && bestKills <= 0 && bestStage <= 0) continue;
+    const bossRushBestSec = Number(zp.bossRushBestSec ?? 0);
+    const bossRushClears = Number(zp.bossRushClears ?? 0);
+    const dailyRec = zp.dailyChallengeBest?.[dateKey];
+    const dailyScore = Number(dailyRec?.score ?? 0);
+    const dailyCleared = Boolean(dailyRec?.cleared);
+
+    if (sort === 'boss_rush' && bossRushBestSec <= 0) continue;
+    if (sort === 'daily' && dailyScore <= 0) continue;
+    if (sort !== 'boss_rush' && sort !== 'daily' && bestTimeSec <= 0 && bestKills <= 0 && bestStage <= 0) continue;
+
     entries.push({
       userId: row.userId,
       username: row.user.username,
@@ -787,6 +848,10 @@ router.get('/leaderboard/zombie', async (req, res) => {
       bestKills,
       bestWave: Number(zp.bestWave ?? 0),
       bestStage,
+      bossRushBestSec,
+      bossRushClears,
+      dailyScore,
+      dailyCleared,
       selectedWeapon: typeof zp.selectedWeapon === 'string' ? zp.selectedWeapon : 'rifle',
       selectedOutfit: typeof zp.selectedOutfit === 'string' ? zp.selectedOutfit : 'agent',
       campaignsWon: Number(zp.stats?.campaignsWon ?? 0),
@@ -804,11 +869,18 @@ router.get('/leaderboard/zombie', async (req, res) => {
         b.bestKills - a.bestKills
       );
     }
+    if (sort === 'boss_rush') {
+      return a.bossRushBestSec - b.bossRushBestSec || b.bossRushClears - a.bossRushClears;
+    }
+    if (sort === 'daily') {
+      return Number(b.dailyCleared) - Number(a.dailyCleared) || b.dailyScore - a.dailyScore;
+    }
     return b.bestTimeSec - a.bestTimeSec || b.bestKills - a.bestKills;
   });
 
   res.status(HttpStatusCodes.OK).json({
     sort,
+    dateKey,
     totalPlayers: entries.length,
     items: entries.slice(0, 25),
   });

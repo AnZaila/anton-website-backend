@@ -27,6 +27,23 @@ INSERT INTO `ArcadeAnnouncement` (
     `badgeZh`, `badgeEn`, `itemsJson`, `published`, `pinned`, `publishedAt`, `createdAt`, `updatedAt`
 ) VALUES
 (
+    'a1000000-0000-4000-8000-000000002500',
+    'zombie-survivor',
+    'v2.5.0',
+    '3D 交互展厅、元素反应与 Boss 车轮战',
+    '3D Showcases, Elemental Reactions & Boss Rush',
+    '全新 3D 丧尸/枪械/英雄展示舞台、火冰雷元素反应、Boss 车轮战、每日挑战与自由靶场重磅实装！',
+    '3D Bestiary/Armory/Heroes showcases, Elemental Reactions, Boss Rush, Daily Challenge & Sandbox!',
+    '最新',
+    'NEW',
+    '[{"tag":"feature","titleZh":"🏛 独立 3D 丧尸图鉴 · 枪械工坊 · 英雄光环展厅","titleEn":"🏛 3D Bestiary, Armory & Heroes Showcases","descZh":"丧尸图鉴、枪械工坊与英雄涂装全面升级为左列表 + 右 3D 实时交互舞台，支持 360° 拖动观赏与现场释放招牌招式/超技/2 秒实景试射！图鉴新增击杀精通赏金与永久猎手增伤！","descEn":"Inspect all 12 zombies, 10 weapons & 6 heroes in live 3D stages with skill demos, weapon close-ups & Hunter Mastery bonuses!"},{"tag":"content","titleZh":"🧟 3 种新机制丧尸 + 冒泡绿色酸液池","titleEn":"🧟 3 New Tactical Zombies & Bubbling Acid Pools","descZh":"新增暗影闪现刺客、极寒冰霜巫师、熔岩重装火魔，随难度/波数/章节逐步登场；酸液胖子喷吐与死亡将炸开冒泡荧光绿 3D 酸液池！","descEn":"Added Phantom Stalker, Cryo Weaver & Magma Juggernaut plus bubbling neon-green 3D Acid Pools!"},{"tag":"combat","titleZh":"🔥❄⚡ 火/冰/雷元素反应体系 & 超限突破","titleEn":"🔥❄⚡ Elemental Reactions & Endless Overclock","descZh":"实装融化（火+冰 180% 爆发）、超导（冰+雷大范围破甲易伤）、过载（火+雷高击退爆破）；无尽后期技能满级后开放无限叠加超限突破卡！","descEn":"Trigger Melt (180% burst), Superconduct (+35% AoE brittle) & Overload blasts, plus infinite Endless Overclock cards!"},{"tag":"feature","titleZh":"⚔ Boss 车轮战 · 每日挑战 · 自由靶场","titleEn":"⚔ Boss Rush, Daily Challenge & Training Sandbox","descZh":"新增 3 分钟高能 Boss 速通车轮战（入全服速通榜）、每日固定词条挑战（入日榜）与自由刷怪测伤靶场！","descEn":"Play Boss Rush speedruns, date-seeded Daily Challenges with cloud leaderboards & a free DPS Sandbox!"},{"tag":"ui","titleZh":"🎯 受击红弧、异常暗角、Boss 狂暴刻度与战绩海报","titleEn":"🎯 Directional Hit Arcs, Boss Callouts & Battle Poster","descZh":"新增受击方向红弧、酸液/冰冻屏幕边缘特效、Boss 50% 狂暴血条刻度与大招名预告、传说芯片专属词条、联机连携大招、一键保存战绩 PNG 海报与手柄双摇杆支持！","descEn":"Added hit direction arcs, acid/frost vignettes, Boss 50% phase ticks & callouts, Legendary chip perks, PNG battle posters & Gamepad support!"}]',
+    true,
+    true,
+    '2027-01-02 03:50:00.000',
+    CURRENT_TIMESTAMP(3),
+    CURRENT_TIMESTAMP(3)
+),
+(
     'a1000000-0000-4000-8000-000000002400',
     'zombie-survivor',
     'v2.4.0',
@@ -34,11 +51,11 @@ INSERT INTO `ArcadeAnnouncement` (
     'Perfect Dodge, Tactical Horde & Leaderboard',
     '动作手感、战术怪物生态、全服云端榜单与联机视觉全同步重磅上线！',
     'Action feel, tactical zombies, cloud leaderboards & full co-op visual sync!',
-    '最新',
-    'NEW',
+    '大版本',
+    'MAJOR',
     '[{"tag":"combat","titleZh":"⚡ 完美闪避（极限闪避）& 3D 冲刺残影","titleEn":"⚡ Perfect Dodge & 3D Dash Ghosts","descZh":"冲刺留下半透明 3D 残影；擦边躲开敌弹、激光、Boss 震地或狙击红线触发单人子弹时间 + 2.6 秒 100% 金色必暴 + 返还 35% 冲刺冷却！","descEn":"Dash leaves 3D ghosts; narrowly dodging attacks triggers slow-mo, 2.6s 100% Crit & 35% Dash CD refund!"},{"tag":"combat","titleZh":"🎯 三种瞄准策略 & 连杀狂潮（Combo）","titleEn":"🎯 Aim Modes & Kill-Streak Combo","descZh":"支持一键切换「最近 / 锁首领 / 鼠标手动」瞄准；连杀达 20/50/100/200 触发播报并叠加最高 +20% 暴击与金币加成！","descEn":"Switch between Nearest / Boss-First / Manual Mouse aim; kill streaks boost Crit & Gold up to +20%!"},{"tag":"content","titleZh":"🧟 4 种机制丧尸 + 灼烧/冰冻 3D 状态光环","titleEn":"🧟 4 Tactical Zombies & 3D Debuff Visuals","descZh":"新增防暴重盾尸（正面减伤 75%）、自爆油桶怪（击杀连锁轰炸尸群）、血月治疗萨满与激光狙击尸；全怪物支持火焰/冰晶/易伤 3D 特效！","descEn":"Added Riot Shielder, Volatile Bomber, Blood Shaman & Cyber Sniper plus visible 3D Burn/Freeze/Brittle VFX!"},{"tag":"content","titleZh":"⚡ 街景机关（变电箱/液氮罐）& 无尽随机事件","titleEn":"⚡ EMP/Cryo Street Props & Wave Modifiers","descZh":"街区新增可射击高压变电箱（EMP 麻痹破盾）与工业液氮罐（大范围冰冻）；无尽模式每 3 波随机触发血月狂潮、油桶盛宴、黄金哥布林或空投支援！","descEn":"Shoot EMP Transformers & Cryo Tanks; Endless triggers Blood Moon, Bomber Feast, Gold Goblins & Supply Drops every 3 waves!"},{"tag":"feature","titleZh":"★ 12 个英雄星徽之力 + 每日悬赏 + 超武图鉴","titleEn":"★ 12 Hero Star Powers, Daily Bounties & Codex","descZh":"每位幸存者新增 2 选 1 专属星徽机制；新增每日 3 个悬赏任务、7 大超武合成配方表与 9 种丧尸弱点图鉴！","descEn":"Unlock 2 Star Powers per hero, claim 3 Daily Bounties, and inspect Evolution recipes & Bestiary!"},{"tag":"feature","titleZh":"🏆 全服云端排行榜 + 流派预设 + 2 秒实景试射","titleEn":"🏆 Global Leaderboard, Loadout Presets & 2s Test Fire","descZh":"新增全服无尽存活/击杀/闯关三大榜单、3 套快捷流派方案一键切换、芯片一键全合/最强装配，以及军械库 2 秒实景连发射击演示！","descEn":"Compete on 3 Global Leaderboards, save 3 Loadout Presets, batch-merge chips & test-fire any gun for 2s!"},{"tag":"coop","titleZh":"💬 联机快捷头顶气泡 & 客机全视觉同步","titleEn":"💬 Co-op Quick Pins & Full Visual Sync","descZh":"联机新增「救我 / 空投 / 进门 / 点赞」3D 头顶漫画气泡，狙击红线、萨满治疗波、震地红圈、祭坛与异常状态全面同步，结算新增 DPS 占比统计与 MVP 勋章！","descEn":"Send 3D overhead tactical pins, enjoy full host-to-guest FX sync, post-run DPS breakdown & Co-op MVP medals!"},{"tag":"balance","titleZh":"📱 闯关断点续玩、切后台自动暂停 & 云端秒同步","titleEn":"📱 Stage Checkpoints, Auto-Pause & Cloud Sync","descZh":"闯关模式支持中途存档续打；单人切后台自动暂停；选技能栏改为超薄半透明条+移动端「ⓘ 详情」展开；后端完整持久化全部养成数据！","descEn":"Resume Stage Mode checkpoints, auto-pause on tab hide, slim skill strip with mobile Info toggle & full backend persistence!"}]',
     true,
-    true,
+    false,
     '2026-01-02 02:00:00.000',
     CURRENT_TIMESTAMP(3),
     CURRENT_TIMESTAMP(3)
