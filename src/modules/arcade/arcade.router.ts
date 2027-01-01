@@ -587,6 +587,156 @@ router.delete(
   },
 );
 
+const announcementItemSchema = z.object({
+  tag: z.enum(['feature', 'combat', 'content', 'ui', 'coop', 'balance']).default('feature'),
+  titleZh: z.string().trim().min(1).max(120),
+  titleEn: z.string().trim().max(120).default(''),
+  descZh: z.string().trim().min(1).max(600),
+  descEn: z.string().trim().max(600).default(''),
+});
+
+const upsertAnnouncementSchema = z.object({
+  game: z.string().trim().min(1).max(32).default('zombie-survivor'),
+  version: z.string().trim().min(1).max(24),
+  titleZh: z.string().trim().min(1).max(120),
+  titleEn: z.string().trim().max(120).default(''),
+  summaryZh: z.string().trim().max(240).default(''),
+  summaryEn: z.string().trim().max(240).default(''),
+  badgeZh: z.string().trim().max(24).default(''),
+  badgeEn: z.string().trim().max(24).default(''),
+  items: z.array(announcementItemSchema).min(1).max(30),
+  published: z.boolean().default(true),
+  pinned: z.boolean().default(false),
+  publishedAt: z.string().max(40).optional(),
+});
+
+function serializeAnnouncement(row: {
+  id: string;
+  game: string;
+  version: string;
+  titleZh: string;
+  titleEn: string;
+  summaryZh: string;
+  summaryEn: string;
+  badgeZh: string;
+  badgeEn: string;
+  itemsJson: string;
+  published: boolean;
+  pinned: boolean;
+  publishedAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}) {
+  return {
+    id: row.id,
+    game: row.game,
+    version: row.version,
+    titleZh: row.titleZh,
+    titleEn: row.titleEn || row.titleZh,
+    summaryZh: row.summaryZh,
+    summaryEn: row.summaryEn || row.summaryZh,
+    badgeZh: row.badgeZh,
+    badgeEn: row.badgeEn || row.badgeZh,
+    items: safeJsonParse<z.infer<typeof announcementItemSchema>[]>(row.itemsJson, []),
+    published: row.published,
+    pinned: row.pinned,
+    publishedAt: row.publishedAt.toISOString(),
+    date: row.publishedAt.toISOString().slice(0, 10),
+  };
+}
+
+// Public: list published update announcements / patch notes for an arcade game
+router.get('/announcements', async (req, res) => {
+  const game = typeof req.query.game === 'string' && req.query.game.trim() ? req.query.game.trim().slice(0, 32) : 'zombie-survivor';
+  const rows = await prisma.arcadeAnnouncement.findMany({
+    where: { game, published: true },
+    orderBy: [{ pinned: 'desc' }, { publishedAt: 'desc' }, { createdAt: 'desc' }],
+    take: 50,
+  });
+  const items = rows.map(serializeAnnouncement);
+  res.status(HttpStatusCodes.OK).json({
+    game,
+    latestVersion: items[0]?.version ?? '',
+    items,
+  });
+});
+
+// Admin: create a new update announcement
+router.post(
+  '/announcements',
+  requireAuth,
+  requirePermission('arcade:write'),
+  async (req, res) => {
+    const input = readBody(upsertAnnouncementSchema, req.body);
+    const created = await prisma.arcadeAnnouncement.create({
+      data: {
+        game: input.game,
+        version: input.version,
+        titleZh: input.titleZh,
+        titleEn: input.titleEn || input.titleZh,
+        summaryZh: input.summaryZh,
+        summaryEn: input.summaryEn || input.summaryZh,
+        badgeZh: input.badgeZh,
+        badgeEn: input.badgeEn || input.badgeZh,
+        itemsJson: JSON.stringify(input.items),
+        published: input.published,
+        pinned: input.pinned,
+        publishedAt: safeDate(input.publishedAt),
+      },
+    });
+    res.status(HttpStatusCodes.CREATED).json(serializeAnnouncement(created));
+  },
+);
+
+// Admin: update an existing announcement
+router.put(
+  '/announcements/:id',
+  requireAuth,
+  requirePermission('arcade:write'),
+  async (req, res) => {
+    const id = readId(req.params.id);
+    const input = readBody(upsertAnnouncementSchema, req.body);
+    const existing = await prisma.arcadeAnnouncement.findUnique({ where: { id } });
+    if (!existing) {
+      throw new RouteError(HttpStatusCodes.NOT_FOUND, '更新公告不存在');
+    }
+    const updated = await prisma.arcadeAnnouncement.update({
+      where: { id },
+      data: {
+        game: input.game,
+        version: input.version,
+        titleZh: input.titleZh,
+        titleEn: input.titleEn || input.titleZh,
+        summaryZh: input.summaryZh,
+        summaryEn: input.summaryEn || input.summaryZh,
+        badgeZh: input.badgeZh,
+        badgeEn: input.badgeEn || input.badgeZh,
+        itemsJson: JSON.stringify(input.items),
+        published: input.published,
+        pinned: input.pinned,
+        publishedAt: input.publishedAt ? safeDate(input.publishedAt) : existing.publishedAt,
+      },
+    });
+    res.status(HttpStatusCodes.OK).json(serializeAnnouncement(updated));
+  },
+);
+
+// Admin: delete an announcement
+router.delete(
+  '/announcements/:id',
+  requireAuth,
+  requirePermission('arcade:write'),
+  async (req, res) => {
+    const id = readId(req.params.id);
+    const existing = await prisma.arcadeAnnouncement.findUnique({ where: { id } });
+    if (!existing) {
+      throw new RouteError(HttpStatusCodes.NOT_FOUND, '更新公告不存在');
+    }
+    await prisma.arcadeAnnouncement.delete({ where: { id } });
+    res.status(HttpStatusCodes.OK).json({ id, deleted: true });
+  },
+);
+
 // Public Global Leaderboard for Zombie Survivor 3D (Survival Time / Best Kills / Stage Campaign!)
 router.get('/leaderboard/zombie', async (req, res) => {
   const sort = typeof req.query.sort === 'string' ? req.query.sort : 'time';

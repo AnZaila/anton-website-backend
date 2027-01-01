@@ -307,3 +307,24 @@ model ArcadeRecord {
   totalPlays  Int      @default(0)
   updatedAt   DateTime @updatedAt
 }
+
+model ArcadeAnnouncement {
+  id          String   @id @default(uuid()) @db.Char(36)
+  game        String   @default("zombie-survivor") @db.VarChar(32)
+  version     String   @db.VarChar(24)
+  titleZh     String   @db.VarChar(120)
+  titleEn     String   @default("") @db.VarChar(120)
+  summaryZh   String   @default("") @db.VarChar(240)
+  summaryEn   String   @default("") @db.VarChar(240)
+  badgeZh     String   @default("") @db.VarChar(24)
+  badgeEn     String   @default("") @db.VarChar(24)
+  itemsJson   String   @default("[]") @db.LongText
+  published   Boolean  @default(true)
+  pinned      Boolean  @default(false)
+  publishedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([game, version])
+  @@index([game, published, pinned, publishedAt])
+}
