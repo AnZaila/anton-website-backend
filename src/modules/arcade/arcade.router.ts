@@ -40,6 +40,52 @@ const createMatchSchema = z.object({
   endedAt: z.string().max(40).optional(),
 });
 
+const tacticalChipSchema = z.object({
+  id: z.string().max(48),
+  rarity: z.enum(['common', 'rare', 'epic', 'legendary']),
+  stat: z.enum(['damage', 'crit', 'ult', 'gadget', 'hp', 'vamp']),
+  value: z.number().int().min(1).max(10_000),
+});
+
+const dailyBountyItemSchema = z.object({
+  id: z.string().max(40),
+  kind: z.enum(['kills', 'bosses', 'dodges', 'combo', 'stages', 'ult']),
+  titleZh: z.string().max(80),
+  titleEn: z.string().max(80),
+  target: z.number().int().min(1).max(100_000),
+  progress: z.number().int().min(0).max(1_000_000),
+  rewardGold: z.number().int().min(0).max(100_000),
+  claimed: z.boolean(),
+});
+
+const dailyBountyStateSchema = z.object({
+  dateKey: z.string().max(20),
+  items: z.array(dailyBountyItemSchema).max(6),
+});
+
+const loadoutPresetSchema = z.object({
+  id: z.string().max(16),
+  name: z.string().max(24),
+  weapon: z.string().max(24),
+  outfit: z.string().max(24),
+  aura: z.string().max(24),
+  starPower: z.string().max(32).optional(),
+  chipIds: z.array(z.string().max(48)).max(3).default([]),
+});
+
+const zombieStatsSchema = z.object({
+  totalKills: z.number().int().min(0).max(100_000_000).default(0),
+  bossesKilled: z.number().int().min(0).max(1_000_000).default(0),
+  stagesCleared: z.number().int().min(0).max(1_000_000).default(0),
+  campaignsWon: z.number().int().min(0).max(1_000_000).default(0),
+  coopRevives: z.number().int().min(0).max(1_000_000).default(0),
+  evolutionsUnlocked: z.number().int().min(0).max(1_000_000).default(0),
+  totalGoldEarned: z.number().int().min(0).max(1_000_000_000).default(0),
+  weaponsMaxed: z.number().int().min(0).max(100).default(0),
+  perfectDodges: z.number().int().min(0).max(1_000_000).default(0),
+  bestCombo: z.number().int().min(0).max(1_000_000).default(0),
+});
+
 const saveRecordsSchema = z.object({
   bestScores: z.record(z.string(), z.number().min(0).max(10_000_000)).default({}),
   bestTimes: z.record(z.string(), z.number().min(0).max(1_000_000)).default({}),
@@ -53,18 +99,55 @@ const saveRecordsSchema = z.object({
   zombieProgress: z
     .object({
       gold: z.number().int().min(0).max(10_000_000).default(0),
-      unlockedWeapons: z.array(z.string().max(24)).max(20).default(['rifle']),
-      unlockedOutfits: z.array(z.string().max(24)).max(20).default(['agent']),
+      unlockedWeapons: z.array(z.string().max(24)).max(24).default(['rifle']),
+      unlockedOutfits: z.array(z.string().max(24)).max(24).default(['agent']),
       selectedWeapon: z.string().max(24).default('rifle'),
       selectedOutfit: z.string().max(24).default('agent'),
+      weaponLevels: z.record(z.string().max(24), z.number().int().min(0).max(5)).default({}),
+      unlockedAuras: z.array(z.string().max(24)).max(24).default(['none']),
+      selectedAura: z.string().max(24).default('none'),
+      unlockedStarPowers: z.array(z.string().max(32)).max(40).default([]),
+      selectedStarPowers: z.record(z.string().max(24), z.string().max(32)).default({}),
+      dailyBounties: dailyBountyStateSchema.optional(),
+      stageStars: z.record(z.string().max(24), z.number().int().min(0).max(3)).default({}),
+      chips: z.array(tacticalChipSchema).max(60).default([]),
+      equippedChipIds: z.array(z.string().max(48)).max(3).default([]),
+      claimedAchievements: z.array(z.string().max(40)).max(60).default([]),
+      loadoutPresets: z.array(loadoutPresetSchema).max(4).default([]),
+      bestStage: z.number().int().min(0).max(50).default(0),
+      stats: zombieStatsSchema.default({
+        totalKills: 0,
+        bossesKilled: 0,
+        stagesCleared: 0,
+        campaignsWon: 0,
+        coopRevives: 0,
+        evolutionsUnlocked: 0,
+        totalGoldEarned: 0,
+        weaponsMaxed: 0,
+        perfectDodges: 0,
+        bestCombo: 0,
+      }),
       metaLevels: z
         .object({
           attack: z.number().int().min(0).max(10).default(0),
           armor: z.number().int().min(0).max(10).default(0),
           agility: z.number().int().min(0).max(10).default(0),
           greed: z.number().int().min(0).max(10).default(0),
+          crit_dmg: z.number().int().min(0).max(10).default(0),
+          ult_charge: z.number().int().min(0).max(10).default(0),
+          gadget_cd: z.number().int().min(0).max(10).default(0),
+          medic: z.number().int().min(0).max(10).default(0),
         })
-        .default({ attack: 0, armor: 0, agility: 0, greed: 0 }),
+        .default({
+          attack: 0,
+          armor: 0,
+          agility: 0,
+          greed: 0,
+          crit_dmg: 0,
+          ult_charge: 0,
+          gadget_cd: 0,
+          medic: 0,
+        }),
       bestTimeSec: z.number().int().min(0).max(86_400).default(0),
       bestKills: z.number().int().min(0).max(10_000_000).default(0),
       bestWave: z.number().int().min(0).max(1000).default(0),
@@ -166,22 +249,75 @@ function mergeRecords(prev: Partial<RecordsBlob>, incoming: RecordsBlob): Record
   const prevZ = prev.zombieProgress;
   const incZ = incoming.zombieProgress;
   const zombieProgress = incZ
-    ? {
-        gold: incZ.gold,
-        unlockedWeapons: [...new Set(['rifle', ...(prevZ?.unlockedWeapons ?? []), ...incZ.unlockedWeapons])],
-        unlockedOutfits: [...new Set(['agent', ...(prevZ?.unlockedOutfits ?? []), ...incZ.unlockedOutfits])],
-        selectedWeapon: incZ.selectedWeapon,
-        selectedOutfit: incZ.selectedOutfit,
-        metaLevels: {
-          attack: Math.max(prevZ?.metaLevels?.attack ?? 0, incZ.metaLevels.attack),
-          armor: Math.max(prevZ?.metaLevels?.armor ?? 0, incZ.metaLevels.armor),
-          agility: Math.max(prevZ?.metaLevels?.agility ?? 0, incZ.metaLevels.agility),
-          greed: Math.max(prevZ?.metaLevels?.greed ?? 0, incZ.metaLevels.greed),
-        },
-        bestTimeSec: Math.max(prevZ?.bestTimeSec ?? 0, incZ.bestTimeSec),
-        bestKills: Math.max(prevZ?.bestKills ?? 0, incZ.bestKills),
-        bestWave: Math.max(prevZ?.bestWave ?? 0, incZ.bestWave),
-      }
+    ? (() => {
+        const weaponLevels: Record<string, number> = { ...(prevZ?.weaponLevels ?? {}) };
+        for (const [k, v] of Object.entries(incZ.weaponLevels ?? {})) {
+          weaponLevels[k] = Math.max(weaponLevels[k] ?? 0, v);
+        }
+        const stageStars: Record<string, number> = { ...(prevZ?.stageStars ?? {}) };
+        for (const [k, v] of Object.entries(incZ.stageStars ?? {})) {
+          stageStars[k] = Math.max(stageStars[k] ?? 0, v);
+        }
+        const prevSt = prevZ?.stats;
+        const incSt = incZ.stats;
+        const unlockedStarPowers = [
+          ...new Set([...(prevZ?.unlockedStarPowers ?? []), ...(incZ.unlockedStarPowers ?? [])]),
+        ];
+        const selectedStarPowers: Record<string, string> = {
+          ...(prevZ?.selectedStarPowers ?? {}),
+          ...(incZ.selectedStarPowers ?? {}),
+        };
+        return {
+          gold: incZ.gold,
+          unlockedWeapons: [...new Set(['rifle', ...(prevZ?.unlockedWeapons ?? []), ...incZ.unlockedWeapons])],
+          unlockedOutfits: [...new Set(['agent', ...(prevZ?.unlockedOutfits ?? []), ...incZ.unlockedOutfits])],
+          selectedWeapon: incZ.selectedWeapon,
+          selectedOutfit: incZ.selectedOutfit,
+          weaponLevels,
+          unlockedAuras: [...new Set(['none', ...(prevZ?.unlockedAuras ?? []), ...(incZ.unlockedAuras ?? [])])],
+          selectedAura: incZ.selectedAura ?? prevZ?.selectedAura ?? 'none',
+          unlockedStarPowers,
+          selectedStarPowers,
+          ...(incZ.dailyBounties
+            ? { dailyBounties: incZ.dailyBounties }
+            : prevZ?.dailyBounties
+              ? { dailyBounties: prevZ.dailyBounties }
+              : {}),
+          stageStars,
+          chips: incZ.chips,
+          equippedChipIds: incZ.equippedChipIds,
+          claimedAchievements: [
+            ...new Set([...(prevZ?.claimedAchievements ?? []), ...(incZ.claimedAchievements ?? [])]),
+          ],
+          loadoutPresets: incZ.loadoutPresets ?? prevZ?.loadoutPresets ?? [],
+          bestStage: Math.max(prevZ?.bestStage ?? 0, incZ.bestStage ?? 0),
+          stats: {
+            totalKills: Math.max(prevSt?.totalKills ?? 0, incSt?.totalKills ?? 0),
+            bossesKilled: Math.max(prevSt?.bossesKilled ?? 0, incSt?.bossesKilled ?? 0),
+            stagesCleared: Math.max(prevSt?.stagesCleared ?? 0, incSt?.stagesCleared ?? 0),
+            campaignsWon: Math.max(prevSt?.campaignsWon ?? 0, incSt?.campaignsWon ?? 0),
+            coopRevives: Math.max(prevSt?.coopRevives ?? 0, incSt?.coopRevives ?? 0),
+            evolutionsUnlocked: Math.max(prevSt?.evolutionsUnlocked ?? 0, incSt?.evolutionsUnlocked ?? 0),
+            totalGoldEarned: Math.max(prevSt?.totalGoldEarned ?? 0, incSt?.totalGoldEarned ?? 0),
+            weaponsMaxed: Math.max(prevSt?.weaponsMaxed ?? 0, incSt?.weaponsMaxed ?? 0),
+            perfectDodges: Math.max(prevSt?.perfectDodges ?? 0, incSt?.perfectDodges ?? 0),
+            bestCombo: Math.max(prevSt?.bestCombo ?? 0, incSt?.bestCombo ?? 0),
+          },
+          metaLevels: {
+            attack: Math.max(prevZ?.metaLevels?.attack ?? 0, incZ.metaLevels.attack),
+            armor: Math.max(prevZ?.metaLevels?.armor ?? 0, incZ.metaLevels.armor),
+            agility: Math.max(prevZ?.metaLevels?.agility ?? 0, incZ.metaLevels.agility),
+            greed: Math.max(prevZ?.metaLevels?.greed ?? 0, incZ.metaLevels.greed),
+            crit_dmg: Math.max(prevZ?.metaLevels?.crit_dmg ?? 0, incZ.metaLevels.crit_dmg ?? 0),
+            ult_charge: Math.max(prevZ?.metaLevels?.ult_charge ?? 0, incZ.metaLevels.ult_charge ?? 0),
+            gadget_cd: Math.max(prevZ?.metaLevels?.gadget_cd ?? 0, incZ.metaLevels.gadget_cd ?? 0),
+            medic: Math.max(prevZ?.metaLevels?.medic ?? 0, incZ.metaLevels.medic ?? 0),
+          },
+          bestTimeSec: Math.max(prevZ?.bestTimeSec ?? 0, incZ.bestTimeSec),
+          bestKills: Math.max(prevZ?.bestKills ?? 0, incZ.bestKills),
+          bestWave: Math.max(prevZ?.bestWave ?? 0, incZ.bestWave),
+        };
+      })()
     : prevZ;
 
   return {
@@ -231,7 +367,7 @@ router.get('/matches', requireAuth, async (req, res) => {
   const viewingAll = scope === 'all' && (isAdmin || canViewAll);
 
   const filters: Record<string, unknown>[] = [];
-  if (game === 'draw-guess' || game === 'gomoku' || game === 'dawn-bay') {
+  if (game === 'draw-guess' || game === 'gomoku' || game === 'dawn-bay' || game === 'zombie-survivor') {
     filters.push({ game });
   }
   if (q) {
@@ -450,6 +586,83 @@ router.delete(
     res.status(HttpStatusCodes.OK).json({ userId, deleted: true });
   },
 );
+
+// Public Global Leaderboard for Zombie Survivor 3D (Survival Time / Best Kills / Stage Campaign!)
+router.get('/leaderboard/zombie', async (req, res) => {
+  const sort = typeof req.query.sort === 'string' ? req.query.sort : 'time';
+  const rows = await prisma.arcadeRecord.findMany({
+    take: 250,
+    orderBy: { updatedAt: 'desc' },
+    include: {
+      user: {
+        select: {
+          id: true,
+          username: true,
+          displayName: true,
+          avatarConfig: true,
+        },
+      },
+    },
+  });
+
+  type LbRow = {
+    userId: string;
+    username: string;
+    displayName: string;
+    avatarConfig: string;
+    bestTimeSec: number;
+    bestKills: number;
+    bestWave: number;
+    bestStage: number;
+    selectedWeapon: string;
+    selectedOutfit: string;
+    campaignsWon: number;
+  };
+
+  const entries: LbRow[] = [];
+  for (const row of rows) {
+    const parsed = safeJsonParse<Partial<RecordsBlob>>(row.recordsJson, {});
+    const zp = parsed.zombieProgress;
+    if (!zp) continue;
+    const bestTimeSec = Number(zp.bestTimeSec ?? 0);
+    const bestKills = Number(zp.bestKills ?? 0);
+    const bestStage = Number(zp.bestStage ?? 0);
+    if (bestTimeSec <= 0 && bestKills <= 0 && bestStage <= 0) continue;
+    entries.push({
+      userId: row.userId,
+      username: row.user.username,
+      displayName: row.user.displayName || row.user.username,
+      avatarConfig: row.user.avatarConfig ?? '',
+      bestTimeSec,
+      bestKills,
+      bestWave: Number(zp.bestWave ?? 0),
+      bestStage,
+      selectedWeapon: typeof zp.selectedWeapon === 'string' ? zp.selectedWeapon : 'rifle',
+      selectedOutfit: typeof zp.selectedOutfit === 'string' ? zp.selectedOutfit : 'agent',
+      campaignsWon: Number(zp.stats?.campaignsWon ?? 0),
+    });
+  }
+
+  entries.sort((a, b) => {
+    if (sort === 'kills') {
+      return b.bestKills - a.bestKills || b.bestTimeSec - a.bestTimeSec;
+    }
+    if (sort === 'stage') {
+      return (
+        b.bestStage - a.bestStage ||
+        b.campaignsWon - a.campaignsWon ||
+        b.bestKills - a.bestKills
+      );
+    }
+    return b.bestTimeSec - a.bestTimeSec || b.bestKills - a.bestKills;
+  });
+
+  res.status(HttpStatusCodes.OK).json({
+    sort,
+    totalPlayers: entries.length,
+    items: entries.slice(0, 25),
+  });
+});
 
 // Get current user's cloud-synced single-player / arcade records
 router.get('/records', requireAuth, async (_req, res) => {
