@@ -81,6 +81,46 @@ const loadoutPresetSchema = z.object({
   chipIds: z.array(z.string().max(48)).max(3).default([]),
 });
 
+const zombieBuildSnapshotSchema = z.object({
+  weapon: z.string().max(24),
+  secondaryWeapon: z.string().max(24).optional(),
+  outfit: z.string().max(24),
+  aura: z.string().max(24).optional(),
+  starPower: z.string().max(32).optional(),
+  skills: z.record(z.string().max(32), z.number().int().min(0).max(99)).default({}),
+  chips: z
+    .array(
+      z.object({
+        rarity: z.string().max(20),
+        stat: z.string().max(24),
+        value: z.number().min(0).max(999),
+        perk: z.string().max(24).optional(),
+      }),
+    )
+    .max(3)
+    .default([]),
+  mode: z.string().max(24).default('endless'),
+  difficulty: z.string().max(24).default('normal'),
+  timeSec: z.number().int().min(0).max(86_400).default(0),
+  kills: z.number().int().min(0).max(10_000_000).default(0),
+  wave: z.number().int().min(0).max(1000).default(1),
+});
+
+const zombieRunHistoryItemSchema = z.object({
+  at: z.string().max(40),
+  mode: z.string().max(24),
+  difficulty: z.string().max(24),
+  mapId: z.string().max(24).optional(),
+  weapon: z.string().max(24),
+  outfit: z.string().max(24),
+  timeSec: z.number().int().min(0).max(86_400),
+  kills: z.number().int().min(0).max(10_000_000),
+  wave: z.number().int().min(0).max(1000),
+  gold: z.number().int().min(0).max(10_000_000),
+  victory: z.boolean().default(false),
+  peakDps: z.number().int().min(0).max(100_000_000).optional(),
+});
+
 const zombieStatsSchema = z.object({
   totalKills: z.number().int().min(0).max(100_000_000).default(0),
   bossesKilled: z.number().int().min(0).max(1_000_000).default(0),
@@ -110,8 +150,18 @@ const saveRecordsSchema = z.object({
       unlockedWeapons: z.array(z.string().max(24)).max(24).default(['rifle']),
       unlockedOutfits: z.array(z.string().max(24)).max(24).default(['agent']),
       selectedWeapon: z.string().max(24).default('rifle'),
+      secondaryWeapon: z.string().max(24).optional(),
       selectedOutfit: z.string().max(24).default('agent'),
       weaponLevels: z.record(z.string().max(24), z.number().int().min(0).max(5)).default({}),
+      weaponKills: z.record(z.string().max(24), z.number().int().min(0).max(100_000_000)).default({}),
+      unlockedWeaponSkins: z.array(z.string().max(24)).max(32).default(['default']),
+      selectedWeaponSkins: z.record(z.string().max(24), z.string().max(24)).default({}),
+      seasonXp: z.number().int().min(0).max(100_000_000).default(0),
+      claimedPassLevels: z.array(z.number().int().min(1).max(60)).max(60).default([]),
+      equippedTitle: z.string().max(32).default(''),
+      bestBuildSnapshot: zombieBuildSnapshotSchema.optional(),
+      runHistory: z.array(zombieRunHistoryItemSchema).max(25).default([]),
+      defenseClears: z.number().int().min(0).max(1_000_000).default(0),
       unlockedAuras: z.array(z.string().max(24)).max(24).default(['none']),
       selectedAura: z.string().max(24).default('none'),
       unlockedStarPowers: z.array(z.string().max(32)).max(40).default([]),
@@ -267,6 +317,36 @@ function mergeRecords(prev: Partial<RecordsBlob>, incoming: RecordsBlob): Record
         for (const [k, v] of Object.entries(incZ.weaponLevels ?? {})) {
           weaponLevels[k] = Math.max(weaponLevels[k] ?? 0, v);
         }
+        const weaponKills: Record<string, number> = { ...(prevZ?.weaponKills ?? {}) };
+        for (const [k, v] of Object.entries(incZ.weaponKills ?? {})) {
+          weaponKills[k] = Math.max(weaponKills[k] ?? 0, v);
+        }
+        const unlockedWeaponSkins = [
+          ...new Set(['default', ...(prevZ?.unlockedWeaponSkins ?? []), ...(incZ.unlockedWeaponSkins ?? [])]),
+        ];
+        const selectedWeaponSkins: Record<string, string> = {
+          ...(prevZ?.selectedWeaponSkins ?? {}),
+          ...(incZ.selectedWeaponSkins ?? {}),
+        };
+        const claimedPassLevels = [
+          ...new Set([...(prevZ?.claimedPassLevels ?? []), ...(incZ.claimedPassLevels ?? [])]),
+        ].sort((a, b) => a - b);
+        const seenRunAt = new Set<string>();
+        const runHistory = [...(incZ.runHistory ?? []), ...(prevZ?.runHistory ?? [])]
+          .filter((item) => {
+            const key = `${item.at}-${item.kills}-${item.timeSec}`;
+            if (seenRunAt.has(key)) return false;
+            seenRunAt.add(key);
+            return true;
+          })
+          .sort((a, b) => b.at.localeCompare(a.at))
+          .slice(0, 20);
+        const prevSnap = prevZ?.bestBuildSnapshot;
+        const incSnap = incZ.bestBuildSnapshot;
+        const bestBuildSnapshot =
+          incSnap && (!prevSnap || incSnap.kills >= prevSnap.kills || incSnap.timeSec >= prevSnap.timeSec)
+            ? incSnap
+            : prevSnap;
         const stageStars: Record<string, number> = { ...(prevZ?.stageStars ?? {}) };
         for (const [k, v] of Object.entries(incZ.stageStars ?? {})) {
           stageStars[k] = Math.max(stageStars[k] ?? 0, v);
@@ -311,8 +391,22 @@ function mergeRecords(prev: Partial<RecordsBlob>, incoming: RecordsBlob): Record
           unlockedWeapons: [...new Set(['rifle', ...(prevZ?.unlockedWeapons ?? []), ...incZ.unlockedWeapons])],
           unlockedOutfits: [...new Set(['agent', ...(prevZ?.unlockedOutfits ?? []), ...incZ.unlockedOutfits])],
           selectedWeapon: incZ.selectedWeapon,
+          ...(incZ.secondaryWeapon
+            ? { secondaryWeapon: incZ.secondaryWeapon }
+            : prevZ?.secondaryWeapon
+              ? { secondaryWeapon: prevZ.secondaryWeapon }
+              : {}),
           selectedOutfit: incZ.selectedOutfit,
           weaponLevels,
+          weaponKills,
+          unlockedWeaponSkins,
+          selectedWeaponSkins,
+          seasonXp: Math.max(prevZ?.seasonXp ?? 0, incZ.seasonXp ?? 0),
+          claimedPassLevels,
+          equippedTitle: incZ.equippedTitle ?? prevZ?.equippedTitle ?? '',
+          ...(bestBuildSnapshot ? { bestBuildSnapshot } : {}),
+          runHistory,
+          defenseClears: Math.max(prevZ?.defenseClears ?? 0, incZ.defenseClears ?? 0),
           unlockedAuras: [...new Set(['none', ...(prevZ?.unlockedAuras ?? []), ...(incZ.unlockedAuras ?? [])])],
           selectedAura: incZ.selectedAura ?? prevZ?.selectedAura ?? 'none',
           unlockedStarPowers,
@@ -817,7 +911,11 @@ router.get('/leaderboard/zombie', async (req, res) => {
     dailyScore: number;
     dailyCleared: boolean;
     selectedWeapon: string;
+    secondaryWeapon?: string;
     selectedOutfit: string;
+    equippedTitle: string;
+    seasonXp: number;
+    bestBuildSnapshot?: z.infer<typeof zombieBuildSnapshotSchema>;
     campaignsWon: number;
   };
 
@@ -853,7 +951,11 @@ router.get('/leaderboard/zombie', async (req, res) => {
       dailyScore,
       dailyCleared,
       selectedWeapon: typeof zp.selectedWeapon === 'string' ? zp.selectedWeapon : 'rifle',
+      ...(typeof zp.secondaryWeapon === 'string' ? { secondaryWeapon: zp.secondaryWeapon } : {}),
       selectedOutfit: typeof zp.selectedOutfit === 'string' ? zp.selectedOutfit : 'agent',
+      equippedTitle: typeof zp.equippedTitle === 'string' ? zp.equippedTitle : '',
+      seasonXp: Number(zp.seasonXp ?? 0),
+      ...(zp.bestBuildSnapshot ? { bestBuildSnapshot: zp.bestBuildSnapshot } : {}),
       campaignsWon: Number(zp.stats?.campaignsWon ?? 0),
     });
   }

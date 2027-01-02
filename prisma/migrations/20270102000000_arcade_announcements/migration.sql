@@ -27,6 +27,23 @@ INSERT INTO `ArcadeAnnouncement` (
     `badgeZh`, `badgeEn`, `itemsJson`, `published`, `pinned`, `publishedAt`, `createdAt`, `updatedAt`
 ) VALUES
 (
+    'a1000000-0000-4000-8000-000000002600',
+    'zombie-survivor',
+    'v2.6.0',
+    '双武切枪、流派羁绊、三地图与赛季生涯大更新',
+    'Dual-Weapon Swap, Synergies, 3 Maps & Season Pass',
+    '双武器热切、5 大流派羁绊、地下地铁/货运码头 3D 新图、高楼半透明透视、词缀精英、Boss 断肢、据点守卫、250 尸潮批处理与免费 30 级赛季通行证全面上线！',
+    'Dual-Weapon Swap, 5 Synergies, Subway & Harbor 3D Maps, X-Ray Buildings, Affixed Elites, Breakable Boss Parts, Defense Mode & 30-Lv Season Pass!',
+    '最新',
+    'NEW',
+    '[{"tag":"combat","titleZh":"🔄 双武器热切换（Q/滚轮）& 5 大流派羁绊","titleEn":"🔄 Dual-Weapon Hot-Swap & 5 Synergy Tags","descZh":"军械库支持装配副武器，局内按 Q 或滚轮瞬切触发 2 秒「拔枪奇袭」增伤必暴；技能与武器自带烈焰/极寒/雷暴/机械/狂战标签，凑齐 2/4/6 激活强力套装共鸣！","descEn":"Equip a secondary weapon and hot-swap mid-combat for Quickdraw bursts; stack 2/4/6 Fire, Ice, Lightning, Mech & Fury synergy tags!"},{"tag":"content","titleZh":"🚇 3 张独立 3D 地图 + 动态天气 + 断电夜战","titleEn":"🚇 3 Distinct 3D Maps, Dynamic Weather & Blackout Events","descZh":"新增「地下地铁枢纽（定时列车碾压尸潮）」「集装箱货运码头（吊车砸落清屏）」与高压电网开关；无尽模式新增暴雨闪电动态天气，局内随机触发「断电手电筒夜战」与「限时拆弹」危机事件！","descEn":"Battle across Neon City, Subway Hub (passing trains!) & Cargo Harbor (crane drops!), with Thunderstorm weather & Blackout Flashlight events!"},{"tag":"combat","titleZh":"☠ 词缀精英怪 · Boss 部位破坏 · 据点守卫模式","titleEn":"☠ Affixed Elites, Breakable Boss Parts & Defense Mode","descZh":"精英怪随机携带分裂/护盾光环/引力漩涡/吸血词缀；Boss 左右武器部位可独立击破瘫痪对应大招并喷宝箱；新增第 6 模式「🛡 据点守卫」（单人/联机守卫信号塔 3 分钟撤离，可花金币修塔架炮台）！","descEn":"Fight Splitter/Vortex/Vampiric elites, break Boss weapon parts to disable skills, and defend the Extraction Tower in Defense Mode!"},{"tag":"feature","titleZh":"🎖 免费 30 级赛季通行证 · 枪械涂装 · 榜单抄作业","titleEn":"🎖 Free Lv.30 Season Pass, Weapon Skins & Copy Builds","descZh":"全部数据云端存库：新增 30 级免费通行证解锁专属称号/涂装/金卡保底、枪械 StatTrak 击杀计数、个人 20 局生涯档案，排行榜点击任意大佬可查看完整构筑并一键套用配装！","descEn":"Earn Season XP for Lv.1-30 rewards, unlock 4 3D weapon skins, track StatTrak weapon kills, review 20-run history & copy top leaderboard builds!"},{"tag":"ui","titleZh":"👁 高楼遮挡半透明透视 · 250 尸潮批处理 · 键位自定义","titleEn":"👁 Building Fade X-Ray, InstancedMesh Horde & Keybinds","descZh":"遮挡视线的实体高楼自动半透明化+楼后剪影提示，彻底告别楼后只见血条；普通尸群接入 InstancedMesh 批处理支持 200+ 真尸潮稳帧；新增 PC 自定义按键、移动端按钮大小透明度调节、联机赠血/转金币与断线重连恢复！","descEn":"Occluding buildings auto-fade smoothly, InstancedMesh scales hordes to 200+ at 60fps, plus custom keybinds, mobile button scaling & co-op aid/rejoin!"}]',
+    true,
+    true,
+    '2027-01-02 14:35:00.000',
+    CURRENT_TIMESTAMP(3),
+    CURRENT_TIMESTAMP(3)
+),
+(
     'a1000000-0000-4000-8000-000000002500',
     'zombie-survivor',
     'v2.5.0',
@@ -34,11 +51,11 @@ INSERT INTO `ArcadeAnnouncement` (
     '3D Showcases, Elemental Reactions & Boss Rush',
     '全新 3D 丧尸/枪械/英雄展示舞台、火冰雷元素反应、Boss 车轮战、每日挑战与自由靶场重磅实装！',
     '3D Bestiary/Armory/Heroes showcases, Elemental Reactions, Boss Rush, Daily Challenge & Sandbox!',
-    '最新',
-    'NEW',
+    '大版本',
+    'MAJOR',
     '[{"tag":"feature","titleZh":"🏛 独立 3D 丧尸图鉴 · 枪械工坊 · 英雄光环展厅","titleEn":"🏛 3D Bestiary, Armory & Heroes Showcases","descZh":"丧尸图鉴、枪械工坊与英雄涂装全面升级为左列表 + 右 3D 实时交互舞台，支持 360° 拖动观赏与现场释放招牌招式/超技/2 秒实景试射！图鉴新增击杀精通赏金与永久猎手增伤！","descEn":"Inspect all 12 zombies, 10 weapons & 6 heroes in live 3D stages with skill demos, weapon close-ups & Hunter Mastery bonuses!"},{"tag":"content","titleZh":"🧟 3 种新机制丧尸 + 冒泡绿色酸液池","titleEn":"🧟 3 New Tactical Zombies & Bubbling Acid Pools","descZh":"新增暗影闪现刺客、极寒冰霜巫师、熔岩重装火魔，随难度/波数/章节逐步登场；酸液胖子喷吐与死亡将炸开冒泡荧光绿 3D 酸液池！","descEn":"Added Phantom Stalker, Cryo Weaver & Magma Juggernaut plus bubbling neon-green 3D Acid Pools!"},{"tag":"combat","titleZh":"🔥❄⚡ 火/冰/雷元素反应体系 & 超限突破","titleEn":"🔥❄⚡ Elemental Reactions & Endless Overclock","descZh":"实装融化（火+冰 180% 爆发）、超导（冰+雷大范围破甲易伤）、过载（火+雷高击退爆破）；无尽后期技能满级后开放无限叠加超限突破卡！","descEn":"Trigger Melt (180% burst), Superconduct (+35% AoE brittle) & Overload blasts, plus infinite Endless Overclock cards!"},{"tag":"feature","titleZh":"⚔ Boss 车轮战 · 每日挑战 · 自由靶场","titleEn":"⚔ Boss Rush, Daily Challenge & Training Sandbox","descZh":"新增 3 分钟高能 Boss 速通车轮战（入全服速通榜）、每日固定词条挑战（入日榜）与自由刷怪测伤靶场！","descEn":"Play Boss Rush speedruns, date-seeded Daily Challenges with cloud leaderboards & a free DPS Sandbox!"},{"tag":"ui","titleZh":"🎯 受击红弧、异常暗角、Boss 狂暴刻度与战绩海报","titleEn":"🎯 Directional Hit Arcs, Boss Callouts & Battle Poster","descZh":"新增受击方向红弧、酸液/冰冻屏幕边缘特效、Boss 50% 狂暴血条刻度与大招名预告、传说芯片专属词条、联机连携大招、一键保存战绩 PNG 海报与手柄双摇杆支持！","descEn":"Added hit direction arcs, acid/frost vignettes, Boss 50% phase ticks & callouts, Legendary chip perks, PNG battle posters & Gamepad support!"}]',
     true,
-    true,
+    false,
     '2027-01-02 03:50:00.000',
     CURRENT_TIMESTAMP(3),
     CURRENT_TIMESTAMP(3)
